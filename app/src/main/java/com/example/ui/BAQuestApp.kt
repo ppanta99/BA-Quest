@@ -81,6 +81,7 @@ import com.example.data.model.ConfusionActionTarget
 import com.example.data.model.ConfusionTipOption
 import com.example.data.model.CurrentMission
 import com.example.data.model.CurrentMissionResolver
+import com.example.data.model.JobReadyRoadmapEngine
 import com.example.data.model.MissionDestination
 import com.example.data.model.StakeholderPersona
 import com.example.data.model.WorkplaceInboxPreviewItem
@@ -97,6 +98,7 @@ import com.example.ui.screens.BALifecycleStudioScreen
 import com.example.ui.screens.BadgesAchievementsScreen
 import com.example.ui.screens.ChatScreen
 import com.example.ui.screens.HomeDashboardScreen
+import com.example.ui.screens.JobReadyRoadmapScreen
 import com.example.ui.screens.KanbanScreen
 import com.example.ui.screens.MeetingLogScreen
 import com.example.ui.screens.ProfileScreen
@@ -120,6 +122,7 @@ internal object BAQuestRoutes {
     const val QUIZ = "quiz"
     const val BADGES = "badges"
     const val SETTINGS = "settings"
+    const val ROADMAP = "job_ready_roadmap"
 
     val primaryTabRoutes: List<String> = BAQuestTab.entries.map { it.route }
     val secondaryRoutes: Set<String> = setOf(
@@ -130,7 +133,8 @@ internal object BAQuestRoutes {
         MEETING_LOG,
         QUIZ,
         BADGES,
-        SETTINGS
+        SETTINGS,
+        ROADMAP
     )
     val allRegisteredRoutes: Set<String> = primaryTabRoutes.toSet() + secondaryRoutes
 }
@@ -188,6 +192,22 @@ fun BAQuestApp(
         CurrentMissionResolver.buildInboxPreview(uiState.activeProject, uiState.quizAttempts)
     }
     val hasUnreadAlerts = workplaceAlerts.any { it.isUnread }
+
+    val roadmapSnapshot = remember(
+        uiState.projects,
+        uiState.quizAttempts,
+        uiState.totalXp,
+        uiState.unlockedMilestoneLevels,
+        uiState.activeProjectId
+    ) {
+        JobReadyRoadmapEngine.evaluate(
+            projects = uiState.projects,
+            quizAttempts = uiState.quizAttempts,
+            totalXp = uiState.totalXp,
+            unlockedMilestoneLevels = uiState.unlockedMilestoneLevels,
+            activeProjectId = uiState.activeProjectId
+        )
+    }
 
     // Ensure device Back button closes the navigation drawer smoothly (Section 6.2)
     BackHandler(enabled = drawerState.isOpen) {
@@ -360,7 +380,7 @@ fun BAQuestApp(
     }
 
     val topBarTitle = when (currentRoute) {
-        BAQuestTab.HOME.route -> stringResource(R.string.app_name)
+        BAQuestTab.HOME.route -> stringResource(R.string.home_header_title)
         BAQuestTab.WORKSPACE.route -> stringResource(R.string.workspace_screen_title)
         BAQuestTab.CHAT.route -> stringResource(R.string.nav_chat)
         BAQuestTab.KANBAN.route -> stringResource(R.string.nav_kanban)
@@ -372,7 +392,8 @@ fun BAQuestApp(
         BAQuestRoutes.QUIZ -> stringResource(R.string.quiz_screen_title)
         BAQuestRoutes.BADGES -> stringResource(R.string.badges_screen_title)
         BAQuestRoutes.SETTINGS -> stringResource(R.string.settings_screen_title)
-        else -> stringResource(R.string.app_name)
+        BAQuestRoutes.ROADMAP -> stringResource(R.string.roadmap_screen_title)
+        else -> stringResource(R.string.home_header_title)
     }
 
     ModalNavigationDrawer(
@@ -381,22 +402,19 @@ fun BAQuestApp(
         drawerContent = {
             BAQuestNavigationDrawerContent(
                 uiState = uiState,
+                roadmapSnapshot = roadmapSnapshot,
                 currentRoute = currentRoute,
                 isDarkTheme = isDarkTheme,
                 appVersionLabel = appVersionLabel,
-                onNavigateHome = { closeDrawerAnd { navigateToTab(BAQuestTab.HOME.route) } },
-                onNavigateWorkspace = { closeDrawerAnd { navigateToTab(BAQuestTab.WORKSPACE.route) } },
-                onNavigateChat = { closeDrawerAnd { navigateToTab(BAQuestTab.CHAT.route) } },
-                onNavigateKanban = { closeDrawerAnd { navigateToTab(BAQuestTab.KANBAN.route) } },
+                onNavigateMeetingLog = { closeDrawerAnd { navigateToSecondary(BAQuestRoutes.MEETING_LOG) } },
+                onNavigateProjectHistory = { closeDrawerAnd { navigateToSecondary(BAQuestRoutes.PROJECT_HISTORY) } },
                 onNavigateLifecycle = { closeDrawerAnd { navigateToSecondary(BAQuestRoutes.LIFECYCLE) } },
                 onNavigateQuiz = { closeDrawerAnd { navigateToSecondary(BAQuestRoutes.QUIZ) } },
                 onNavigateAssistant = { closeDrawerAnd { navigateToSecondary(BAQuestRoutes.ASSISTANT) } },
-                onNavigateMeetingLog = { closeDrawerAnd { navigateToSecondary(BAQuestRoutes.MEETING_LOG) } },
+                onNavigateRoadmap = { closeDrawerAnd { navigateToSecondary(BAQuestRoutes.ROADMAP) } },
                 onNavigateProfile = { closeDrawerAnd { navigateToSecondary(BAQuestRoutes.PROFILE) } },
-                onNavigateProjectHistory = { closeDrawerAnd { navigateToSecondary(BAQuestRoutes.PROJECT_HISTORY) } },
                 onNavigateBadges = { closeDrawerAnd { navigateToSecondary(BAQuestRoutes.BADGES) } },
                 onNavigateSettings = { closeDrawerAnd { navigateToSecondary(BAQuestRoutes.SETTINGS) } },
-                onOpenTipsHelper = { closeDrawerAnd { viewModel.openConfusionHelper() } },
                 onToggleTheme = { viewModel.setThemeDark(!isDarkTheme) },
                 onSignOut = { closeDrawerAnd { performSignOut() } }
             )
@@ -632,12 +650,14 @@ fun BAQuestApp(
                         composable(BAQuestTab.HOME.route) {
                             HomeDashboardScreen(
                                 uiState = uiState,
+                                roadmapSnapshot = roadmapSnapshot,
                                 onSelectDomain = viewModel::selectDomainHint,
                                 onGenerateProject = viewModel::generateNewProject,
                                 onSelectProject = viewModel::selectProject,
                                 onDismissError = viewModel::dismissError,
                                 onOpenWorkspace = { navigateToTab(BAQuestTab.WORKSPACE.route) },
-                                onExecuteMission = { mission -> executeMission(mission) }
+                                onExecuteMission = { mission -> executeMission(mission) },
+                                onOpenRoadmap = { navigateToSecondary(BAQuestRoutes.ROADMAP) }
                             )
                         }
                         composable(BAQuestTab.WORKSPACE.route) {
@@ -732,6 +752,7 @@ fun BAQuestApp(
                                 uiState = uiState,
                                 onSelectMode = viewModel::selectAssistantMode,
                                 onSendMessage = viewModel::sendAssistantMessage,
+                                onOpenTipsGuide = viewModel::openConfusionHelper,
                                 onDismissError = viewModel::dismissError
                             )
                         }
@@ -800,6 +821,25 @@ fun BAQuestApp(
                                 onNavigateToProjects = {
                                     navController.popBackStack()
                                     navigateToTab(BAQuestTab.HOME.route)
+                                }
+                            )
+                        }
+                        composable(BAQuestRoutes.ROADMAP) {
+                            JobReadyRoadmapScreen(
+                                roadmap = roadmapSnapshot,
+                                isGuestMode = uiState.isGuestMode,
+                                isCloudSynced = uiState.isCloudSynced,
+                                errorMessage = uiState.errorMessage,
+                                onDismissError = viewModel::dismissError,
+                                onNavigateHome = {
+                                    navController.popBackStack()
+                                    navigateToTab(BAQuestTab.HOME.route)
+                                },
+                                onExecuteDestination = { destination, persona ->
+                                    navigateForMissionDestination(
+                                        destination = destination,
+                                        targetPersona = persona
+                                    )
                                 }
                             )
                         }

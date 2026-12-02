@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,15 +27,14 @@ import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.NotificationsNone
@@ -42,8 +42,6 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.ViewKanban
-import androidx.compose.material.icons.rounded.Workspaces
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,8 +52,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -73,15 +69,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.model.JobReadyRoadmapSnapshot
 import com.example.data.model.WorkplaceInboxPreviewItem
 import com.example.ui.theme.BAQuestBorders
 import com.example.ui.theme.BAQuestRadii
@@ -95,13 +97,14 @@ import com.example.viewmodel.BAQuestUiState
 enum class DrawerGroupId {
     WORKSPACE,
     LEARNING,
-    ACHIEVEMENTS,
+    CAREER,
     SETTINGS
 }
 
 /**
- * Only verified, implemented destinations are modeled in the drawer catalog.
- * Non-route actions (tips dialog, theme toggle) leave `route = null`.
+ * Only verified, implemented secondary destinations and global actions are modeled in the drawer
+ * catalog, avoiding duplication with the 4 primary bottom-navigation tabs (Home, Workspace, Chat, Kanban).
+ * Non-route actions (theme toggle) leave `route = null`.
  */
 data class DrawerDestinationSpec(
     val id: String,
@@ -112,21 +115,17 @@ data class DrawerDestinationSpec(
 
 object DrawerNavigationCatalog {
     val destinations: List<DrawerDestinationSpec> = listOf(
-        // Main Workspace
-        DrawerDestinationSpec("home", DrawerGroupId.WORKSPACE, "home", "drawer_item_home"),
-        DrawerDestinationSpec("workspace", DrawerGroupId.WORKSPACE, "workspace", "drawer_item_workspace"),
-        DrawerDestinationSpec("chat", DrawerGroupId.WORKSPACE, "chat", "drawer_item_chat"),
-        DrawerDestinationSpec("kanban", DrawerGroupId.WORKSPACE, "kanban", "drawer_item_kanban"),
+        // Main Workspace (secondary workspace features not in bottom navigation)
         DrawerDestinationSpec("meeting_log", DrawerGroupId.WORKSPACE, "meeting_log", "drawer_item_meeting_log"),
-        // Learning & Practice
+        DrawerDestinationSpec("project_history", DrawerGroupId.WORKSPACE, "project_history", "drawer_item_project_history"),
+        // Learning & Practice (with consolidated AI Mentor destination)
         DrawerDestinationSpec("ba_lifecycle", DrawerGroupId.LEARNING, "ba_lifecycle", "drawer_item_lifecycle"),
         DrawerDestinationSpec("quiz", DrawerGroupId.LEARNING, "quiz", "drawer_item_quiz"),
-        DrawerDestinationSpec("assistant", DrawerGroupId.LEARNING, "assistant", "drawer_item_assistant"),
-        DrawerDestinationSpec("tips", DrawerGroupId.LEARNING, null, "drawer_item_tips"),
-        // Achievements & Portfolio
-        DrawerDestinationSpec("profile", DrawerGroupId.ACHIEVEMENTS, "profile", "drawer_item_profile"),
-        DrawerDestinationSpec("project_history", DrawerGroupId.ACHIEVEMENTS, "project_history", "drawer_item_project_history"),
-        DrawerDestinationSpec("badges", DrawerGroupId.ACHIEVEMENTS, "badges", "drawer_item_badges"),
+        DrawerDestinationSpec("ai_mentor", DrawerGroupId.LEARNING, "assistant", "drawer_item_ai_mentor"),
+        // My Career
+        DrawerDestinationSpec("job_ready_roadmap", DrawerGroupId.CAREER, "job_ready_roadmap", "drawer_item_roadmap"),
+        DrawerDestinationSpec("profile", DrawerGroupId.CAREER, "profile", "drawer_item_profile"),
+        DrawerDestinationSpec("badges", DrawerGroupId.CAREER, "badges", "drawer_item_badges"),
         // Settings & Support
         DrawerDestinationSpec("settings", DrawerGroupId.SETTINGS, "settings", "drawer_item_settings"),
         DrawerDestinationSpec("theme_toggle", DrawerGroupId.SETTINGS, null, "drawer_item_theme_toggle")
@@ -140,30 +139,26 @@ object DrawerNavigationCatalog {
 }
 
 /**
- * Organized, responsive Hamburger Navigation Drawer (Phase 2, Task 2.3).
- * Displays ONLY implemented, functional destinations grouped cleanly with
- * expandable sections, active state highlighting, active project context,
- * and a Profile Overview header.
+ * Organized, compact Material 3 Hamburger Navigation Drawer.
+ * Surfaces secondary features without duplicating primary bottom-navigation tabs,
+ * consolidates AI Assistant + BA Tips into AI Mentor, and preserves 48dp accessible touch targets.
  */
 @Composable
 fun BAQuestNavigationDrawerContent(
     uiState: BAQuestUiState,
+    roadmapSnapshot: JobReadyRoadmapSnapshot,
     currentRoute: String,
     isDarkTheme: Boolean,
     appVersionLabel: String,
-    onNavigateHome: () -> Unit,
-    onNavigateWorkspace: () -> Unit,
-    onNavigateChat: () -> Unit,
-    onNavigateKanban: () -> Unit,
+    onNavigateMeetingLog: () -> Unit,
+    onNavigateProjectHistory: () -> Unit,
     onNavigateLifecycle: () -> Unit,
     onNavigateQuiz: () -> Unit,
     onNavigateAssistant: () -> Unit,
-    onNavigateMeetingLog: () -> Unit,
+    onNavigateRoadmap: () -> Unit,
     onNavigateProfile: () -> Unit,
-    onNavigateProjectHistory: () -> Unit,
     onNavigateBadges: () -> Unit,
     onNavigateSettings: () -> Unit,
-    onOpenTipsHelper: () -> Unit,
     onToggleTheme: () -> Unit,
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier
@@ -171,7 +166,7 @@ fun BAQuestNavigationDrawerContent(
     var showSignOutConfirm by remember { mutableStateOf(false) }
     var workspaceExpanded by rememberSaveable { mutableStateOf(true) }
     var learningExpanded by rememberSaveable { mutableStateOf(true) }
-    var achievementsExpanded by rememberSaveable { mutableStateOf(true) }
+    var careerExpanded by rememberSaveable { mutableStateOf(true) }
     var settingsExpanded by rememberSaveable { mutableStateOf(true) }
 
     val userInitials = remember(uiState.userDisplayName) {
@@ -194,8 +189,8 @@ fun BAQuestNavigationDrawerContent(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = BAQuestSpacing.md, vertical = BAQuestSpacing.md),
-            verticalArrangement = Arrangement.spacedBy(BAQuestSpacing.sm)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             // 1. Profile Overview Header + Preserved Project Context
             Surface(
@@ -211,22 +206,22 @@ fun BAQuestNavigationDrawerContent(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(44.dp)
+                            modifier = Modifier.size(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
                                     text = userInitials,
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -351,7 +346,7 @@ fun BAQuestNavigationDrawerContent(
                 }
             }
 
-            Spacer(modifier = Modifier.height(BAQuestSpacing.xs))
+            Spacer(modifier = Modifier.height(2.dp))
 
             // 2. Main Workspace Group
             DrawerGroupHeader(
@@ -363,47 +358,27 @@ fun BAQuestNavigationDrawerContent(
             AnimatedVisibility(visible = workspaceExpanded) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     DrawerNavRow(
-                        label = stringResource(R.string.nav_home),
-                        icon = Icons.Rounded.Home,
-                        selected = currentRoute == "home",
-                        onClick = onNavigateHome,
-                        testTag = "drawer_item_home"
-                    )
-                    DrawerNavRow(
-                        label = stringResource(R.string.drawer_item_workspace),
-                        icon = Icons.Rounded.Workspaces,
-                        selected = currentRoute == "workspace",
-                        onClick = onNavigateWorkspace,
-                        testTag = "drawer_item_workspace"
-                    )
-                    DrawerNavRow(
-                        label = stringResource(R.string.drawer_item_chat),
-                        icon = Icons.Rounded.ChatBubbleOutline,
-                        selected = currentRoute == "chat",
-                        onClick = onNavigateChat,
-                        testTag = "drawer_item_chat"
-                    )
-                    DrawerNavRow(
-                        label = stringResource(R.string.drawer_item_kanban),
-                        icon = Icons.Rounded.ViewKanban,
-                        selected = currentRoute == "kanban",
-                        onClick = onNavigateKanban,
-                        testTag = "drawer_item_kanban"
-                    )
-                    DrawerNavRow(
                         label = stringResource(R.string.drawer_item_meeting_log),
                         icon = Icons.Rounded.AutoStories,
                         selected = currentRoute == "meeting_log",
                         onClick = onNavigateMeetingLog,
                         testTag = "drawer_item_meeting_log"
                     )
+                    DrawerNavRow(
+                        label = stringResource(R.string.drawer_item_project_history),
+                        icon = Icons.Rounded.History,
+                        selected = currentRoute == "project_history",
+                        badgeText = "${uiState.projects.size}",
+                        onClick = onNavigateProjectHistory,
+                        testTag = "drawer_item_project_history"
+                    )
                 }
             }
 
             HorizontalDivider(
-                thickness = BAQuestBorders.Hairline,
+                thickness = 0.5.dp,
                 color = MaterialTheme.colorScheme.outlineVariant,
-                modifier = Modifier.padding(vertical = BAQuestSpacing.xs)
+                modifier = Modifier.padding(vertical = 4.dp)
             )
 
             // 3. Learning & Practice Group
@@ -434,47 +409,45 @@ fun BAQuestNavigationDrawerContent(
                         icon = Icons.Rounded.AutoAwesome,
                         selected = currentRoute == "assistant",
                         onClick = onNavigateAssistant,
-                        testTag = "drawer_item_assistant"
-                    )
-                    DrawerNavRow(
-                        label = stringResource(R.string.drawer_item_tips),
-                        icon = Icons.Rounded.Lightbulb,
-                        selected = false,
-                        onClick = onOpenTipsHelper,
-                        testTag = "drawer_item_tips"
+                        testTag = "drawer_item_ai_mentor"
                     )
                 }
             }
 
             HorizontalDivider(
-                thickness = BAQuestBorders.Hairline,
+                thickness = 0.5.dp,
                 color = MaterialTheme.colorScheme.outlineVariant,
-                modifier = Modifier.padding(vertical = BAQuestSpacing.xs)
+                modifier = Modifier.padding(vertical = 4.dp)
             )
 
-            // 4. Achievements & Portfolio Group
+            // 4. My Career Group
             DrawerGroupHeader(
-                title = stringResource(R.string.drawer_section_achievements),
-                expanded = achievementsExpanded,
-                onToggle = { achievementsExpanded = !achievementsExpanded },
-                testTag = "drawer_group_achievements"
+                title = stringResource(R.string.drawer_section_career),
+                expanded = careerExpanded,
+                onToggle = { careerExpanded = !careerExpanded },
+                testTag = "drawer_group_career"
             )
-            AnimatedVisibility(visible = achievementsExpanded) {
+            AnimatedVisibility(visible = careerExpanded) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    DrawerNavRow(
+                        label = stringResource(R.string.roadmap_screen_title),
+                        icon = Icons.Rounded.Flag,
+                        selected = currentRoute == "job_ready_roadmap",
+                        badgeText = stringResource(
+                            R.string.drawer_roadmap_progress_badge,
+                            roadmapSnapshot.currentActiveStage.stageNumber,
+                            roadmapSnapshot.overallReadinessPercent
+                        ),
+                        adaptiveBadgeLayout = true,
+                        onClick = onNavigateRoadmap,
+                        testTag = "drawer_item_roadmap"
+                    )
                     DrawerNavRow(
                         label = stringResource(R.string.profile_title),
                         icon = Icons.Rounded.Person,
                         selected = currentRoute == "profile",
                         onClick = onNavigateProfile,
                         testTag = "drawer_item_profile"
-                    )
-                    DrawerNavRow(
-                        label = stringResource(R.string.drawer_item_project_history),
-                        icon = Icons.Rounded.History,
-                        selected = currentRoute == "project_history",
-                        badgeText = "${uiState.projects.size}",
-                        onClick = onNavigateProjectHistory,
-                        testTag = "drawer_item_project_history"
                     )
                     DrawerNavRow(
                         label = stringResource(R.string.badges_screen_title),
@@ -488,9 +461,9 @@ fun BAQuestNavigationDrawerContent(
             }
 
             HorizontalDivider(
-                thickness = BAQuestBorders.Hairline,
+                thickness = 0.5.dp,
                 color = MaterialTheme.colorScheme.outlineVariant,
-                modifier = Modifier.padding(vertical = BAQuestSpacing.xs)
+                modifier = Modifier.padding(vertical = 4.dp)
             )
 
             // 5. Settings & Support Group
@@ -521,10 +494,10 @@ fun BAQuestNavigationDrawerContent(
                 }
             }
 
-            Spacer(modifier = Modifier.height(BAQuestSpacing.sm))
             HorizontalDivider(
-                thickness = BAQuestBorders.Hairline,
-                color = MaterialTheme.colorScheme.outlineVariant
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.padding(vertical = 4.dp)
             )
 
             // 6. Bottom Menu Section (Sign Out or Switch to Google + App Version + Branding)
@@ -542,7 +515,7 @@ fun BAQuestNavigationDrawerContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
@@ -631,7 +604,7 @@ private fun DrawerGroupHeader(
             .semantics {
                 stateDescription = if (expanded) "Expanded" else "Collapsed"
             }
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
             .testTag(testTag),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -659,73 +632,217 @@ private fun DrawerNavRow(
     onClick: () -> Unit,
     testTag: String,
     badgeText: String? = null,
-    isDestructive: Boolean = false
+    isDestructive: Boolean = false,
+    adaptiveBadgeLayout: Boolean = false
 ) {
     val contentTint = when {
         isDestructive -> MaterialTheme.colorScheme.error
         selected -> MaterialTheme.colorScheme.onPrimaryContainer
         else -> MaterialTheme.colorScheme.onSurface
     }
-    NavigationDrawerItem(
-        label = {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = contentTint,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
-        icon = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (isDestructive) {
-                    MaterialTheme.colorScheme.error
-                } else if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.size(20.dp)
-            )
-        },
-        badge = badgeText?.let { count ->
-            {
-                Surface(
-                    shape = RoundedCornerShape(BAQuestRadii.pill),
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.7f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    }
-                ) {
-                    Text(
-                        text = count,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+    val iconTint = when {
+        isDestructive -> MaterialTheme.colorScheme.error
+        selected -> MaterialTheme.colorScheme.onPrimaryContainer
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val containerColor = if (selected) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLowest
+    }
+    val fullA11yDescription = remember(label, badgeText) {
+        if (badgeText.isNullOrBlank()) label else "$label, $badgeText"
+    }
+
+    if (!adaptiveBadgeLayout) {
+        Surface(
+            selected = selected,
+            onClick = onClick,
+            shape = RoundedCornerShape(BAQuestRadii.button),
+            color = containerColor,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = BAQuestTouchTargets.MinTarget)
+                .semantics(mergeDescendants = true) {
+                    role = Role.Tab
+                    contentDescription = fullA11yDescription
+                }
+                .testTag(testTag)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = contentTint,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (badgeText != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    DrawerNavBadge(
+                        text = badgeText,
+                        selected = selected
                     )
                 }
             }
-        },
-        selected = selected,
-        onClick = onClick,
-        shape = RoundedCornerShape(BAQuestRadii.button),
-        colors = NavigationDrawerItemDefaults.colors(
-            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-            unselectedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        modifier = Modifier
-            .heightIn(min = BAQuestTouchTargets.MinTarget)
-            .testTag(testTag)
+        }
+        return
+    }
+
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val labelMeasureStyle = MaterialTheme.typography.labelLarge.copy(
+        fontWeight = FontWeight.SemiBold
     )
+    val badgeMeasureStyle = MaterialTheme.typography.labelSmall.copy(
+        fontWeight = FontWeight.SemiBold
+    )
+    val labelWidthPx = remember(label, labelMeasureStyle, density.fontScale, density.density) {
+        textMeasurer.measure(text = label, style = labelMeasureStyle, maxLines = 1).size.width
+    }
+    val badgeWidthPx = remember(badgeText, badgeMeasureStyle, density.fontScale, density.density) {
+        if (badgeText != null) {
+            textMeasurer.measure(text = badgeText, style = badgeMeasureStyle, maxLines = 1).size.width
+        } else {
+            0
+        }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val availableSingleLinePx = with(density) {
+            val horizontalChrome = if (badgeText != null) 88.dp else 60.dp
+            (maxWidth - horizontalChrome).coerceAtLeast(0.dp).toPx()
+        }
+        val shouldStack = (badgeText != null && labelWidthPx + badgeWidthPx > availableSingleLinePx) ||
+            labelWidthPx > availableSingleLinePx ||
+            density.fontScale >= 1.3f
+
+        Surface(
+            selected = selected,
+            onClick = onClick,
+            shape = RoundedCornerShape(BAQuestRadii.button),
+            color = containerColor,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = BAQuestTouchTargets.MinTarget)
+                .semantics(mergeDescendants = true) {
+                    role = Role.Tab
+                    contentDescription = fullA11yDescription
+                }
+                .testTag(testTag)
+        ) {
+            if (!shouldStack) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = contentTint,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (badgeText != null) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        DrawerNavBadge(
+                            text = badgeText,
+                            selected = selected
+                        )
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = contentTint,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                        )
+                        badgeText?.let { count ->
+                            DrawerNavBadge(
+                                text = count,
+                                selected = selected,
+                                allowWrap = true
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrawerNavBadge(
+    text: String,
+    selected: Boolean,
+    allowWrap: Boolean = false
+) {
+    Surface(
+        shape = RoundedCornerShape(BAQuestRadii.pill),
+        color = if (selected) {
+            MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.7f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        }
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            fontWeight = FontWeight.SemiBold,
+            maxLines = if (allowWrap) Int.MAX_VALUE else 1,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+        )
+    }
 }
 
 /**

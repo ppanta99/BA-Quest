@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Stop
@@ -52,6 +54,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -84,6 +87,8 @@ import com.example.data.model.AssistantMode
 import com.example.data.model.BAProject
 import com.example.ui.components.ErrorBanner
 import com.example.ui.components.widthClassFor
+import com.example.ui.theme.BAQuestRadii
+import com.example.ui.theme.BAQuestTouchTargets
 import com.example.ui.voice.MeetingVoiceController
 import com.example.viewmodel.BAQuestUiState
 import java.text.SimpleDateFormat
@@ -102,6 +107,7 @@ fun AssistantScreen(
     uiState: BAQuestUiState,
     onSelectMode: (AssistantMode) -> Unit,
     onSendMessage: (String) -> Unit,
+    onOpenTipsGuide: () -> Unit,
     onDismissError: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -415,6 +421,7 @@ fun AssistantScreen(
                     activeProject = activeProject,
                     selectedMode = selectedMode,
                     onSelectMode = onSelectMode,
+                    onOpenTipsGuide = onOpenTipsGuide,
                     modifier = Modifier
                         .width(304.dp)
                         .fillMaxHeight()
@@ -476,6 +483,27 @@ fun AssistantScreen(
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = onOpenTipsGuide,
+                                    shape = RoundedCornerShape(BAQuestRadii.button),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = BAQuestTouchTargets.MinTarget)
+                                        .testTag("assistant_open_tips_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Lightbulb,
+                                        contentDescription = stringResource(R.string.assistant_open_tips_guide_desc),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.assistant_open_tips_guide),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
                                     )
                                 }
                             }
@@ -567,6 +595,7 @@ private fun AssistantTabletSidebar(
     activeProject: BAProject?,
     selectedMode: AssistantMode,
     onSelectMode: (AssistantMode) -> Unit,
+    onOpenTipsGuide: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -607,6 +636,29 @@ private fun AssistantTabletSidebar(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+        }
+
+        item {
+            OutlinedButton(
+                onClick = onOpenTipsGuide,
+                shape = RoundedCornerShape(BAQuestRadii.button),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = BAQuestTouchTargets.MinTarget)
+                    .testTag("assistant_sidebar_open_tips_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Lightbulb,
+                    contentDescription = stringResource(R.string.assistant_open_tips_guide_desc),
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.assistant_open_tips_guide),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
 

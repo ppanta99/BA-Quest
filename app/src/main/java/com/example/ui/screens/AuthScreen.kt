@@ -67,6 +67,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
@@ -156,6 +157,9 @@ object OnboardingSlideCatalog {
             showAuthControls = true
         )
     )
+
+    fun isReturningSignedOutUser(onboardingCompleted: Boolean, hasLocalProgress: Boolean): Boolean =
+        onboardingCompleted || hasLocalProgress
 
     fun initialPageFor(onboardingCompleted: Boolean, isReplayMode: Boolean): Int =
         if (onboardingCompleted && !isReplayMode) FINAL_PAGE_INDEX else 0
@@ -296,7 +300,7 @@ fun AuthScreen(
             // Five horizontally swipeable onboarding pages
             HorizontalPager(
                 state = pagerState,
-                beyondViewportPageCount = 0,
+                beyondViewportPageCount = 1,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -406,7 +410,9 @@ private fun OnboardingTopBar(
                 },
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
 

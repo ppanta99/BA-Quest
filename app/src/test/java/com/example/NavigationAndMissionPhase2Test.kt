@@ -26,6 +26,8 @@ import com.example.ui.components.RequirementPresentationFormatter
 import com.example.ui.components.RequirementPriorityLevel
 import com.example.ui.components.RequirementsUiDefaults
 import com.example.ui.screens.ChatLayoutDefaults
+import com.example.ui.screens.HomeMissionDefaults
+import com.example.ui.screens.HomeMissionPresentationFormatter
 import com.example.ui.screens.KanbanCardFormatter
 import com.example.ui.screens.KanbanUiDefaults
 import com.example.ui.screens.LifecycleStudioDefaults
@@ -178,34 +180,39 @@ class NavigationAndMissionPhase2Test {
     @Test
     fun navigationDrawerCatalog_organizesOnlyImplementedDestinationsIntoLogicalGroups() {
         val allSpecs = DrawerNavigationCatalog.destinations
-        // Every non-null route must exist in BAQuestApp NavHost
+        // Every non-null route must exist in BAQuestApp NavHost and never duplicate bottom-nav primary tabs
         val drawerRoutes = allSpecs.mapNotNull { it.route }
         assertTrue(drawerRoutes.all { it in BAQuestRoutes.allRegisteredRoutes })
+        assertTrue(drawerRoutes.none { it in BAQuestRoutes.primaryTabRoutes })
         assertEquals(drawerRoutes.size, drawerRoutes.toSet().size)
         assertEquals(allSpecs.size, allSpecs.map { it.testTag }.toSet().size)
 
-        // Required Task 2.3 destinations & groups
+        // Organized secondary destinations & groups (no bottom-nav duplication; AI Mentor consolidated)
         assertEquals(
-            setOf("home", "workspace", "chat", "kanban", "meeting_log"),
+            setOf("meeting_log", "project_history"),
             DrawerNavigationCatalog.destinationsFor(DrawerGroupId.WORKSPACE).map { it.id }.toSet()
         )
         assertEquals(
-            setOf("ba_lifecycle", "quiz", "assistant", "tips"),
+            setOf("ba_lifecycle", "quiz", "ai_mentor"),
             DrawerNavigationCatalog.destinationsFor(DrawerGroupId.LEARNING).map { it.id }.toSet()
         )
         assertEquals(
-            setOf("profile", "project_history", "badges"),
-            DrawerNavigationCatalog.destinationsFor(DrawerGroupId.ACHIEVEMENTS).map { it.id }.toSet()
+            setOf("job_ready_roadmap", "profile", "badges"),
+            DrawerNavigationCatalog.destinationsFor(DrawerGroupId.CAREER).map { it.id }.toSet()
         )
         assertEquals(
             setOf("settings", "theme_toggle"),
             DrawerNavigationCatalog.destinationsFor(DrawerGroupId.SETTINGS).map { it.id }.toSet()
         )
 
-        assertEquals(DrawerGroupId.ACHIEVEMENTS, DrawerNavigationCatalog.groupForRoute(BAQuestRoutes.PROFILE))
-        assertEquals(DrawerGroupId.ACHIEVEMENTS, DrawerNavigationCatalog.groupForRoute(BAQuestRoutes.PROJECT_HISTORY))
-        assertEquals(DrawerGroupId.ACHIEVEMENTS, DrawerNavigationCatalog.groupForRoute(BAQuestRoutes.BADGES))
+        assertEquals(DrawerGroupId.WORKSPACE, DrawerNavigationCatalog.groupForRoute(BAQuestRoutes.MEETING_LOG))
+        assertEquals(DrawerGroupId.WORKSPACE, DrawerNavigationCatalog.groupForRoute(BAQuestRoutes.PROJECT_HISTORY))
+        assertEquals(DrawerGroupId.LEARNING, DrawerNavigationCatalog.groupForRoute(BAQuestRoutes.LIFECYCLE))
         assertEquals(DrawerGroupId.LEARNING, DrawerNavigationCatalog.groupForRoute(BAQuestRoutes.QUIZ))
+        assertEquals(DrawerGroupId.LEARNING, DrawerNavigationCatalog.groupForRoute(BAQuestRoutes.ASSISTANT))
+        assertEquals(DrawerGroupId.CAREER, DrawerNavigationCatalog.groupForRoute(BAQuestRoutes.ROADMAP))
+        assertEquals(DrawerGroupId.CAREER, DrawerNavigationCatalog.groupForRoute(BAQuestRoutes.PROFILE))
+        assertEquals(DrawerGroupId.CAREER, DrawerNavigationCatalog.groupForRoute(BAQuestRoutes.BADGES))
         assertEquals(DrawerGroupId.SETTINGS, DrawerNavigationCatalog.groupForRoute(BAQuestRoutes.SETTINGS))
     }
 
@@ -235,6 +242,73 @@ class NavigationAndMissionPhase2Test {
         assertTrue(BAQuestRoutes.QUIZ in drawerRoutes)
         assertTrue(BAQuestRoutes.PROFILE in drawerRoutes)
         assertTrue(BAQuestRoutes.MEETING_LOG in drawerRoutes)
+    }
+
+    @Test
+    fun roadmapRoute_isRegisteredAsSecondaryRouteOnly_andPreservesFourPrimaryTabs() {
+        assertEquals(4, BAQuestRoutes.primaryTabRoutes.size)
+        assertEquals(
+            listOf("home", "workspace", "chat", "kanban"),
+            BAQuestRoutes.primaryTabRoutes
+        )
+        assertEquals("job_ready_roadmap", BAQuestRoutes.ROADMAP)
+        assertFalse(BAQuestRoutes.ROADMAP in BAQuestRoutes.primaryTabRoutes)
+        assertTrue(BAQuestRoutes.ROADMAP in BAQuestRoutes.secondaryRoutes)
+        assertTrue(BAQuestRoutes.ROADMAP in BAQuestRoutes.allRegisteredRoutes)
+
+        // Secondary routes have no duplicates and do not overlap primary tabs
+        assertEquals(BAQuestRoutes.secondaryRoutes.size, BAQuestRoutes.secondaryRoutes.distinct().size)
+        assertEquals(9, BAQuestRoutes.secondaryRoutes.size)
+        assertEquals(
+            BAQuestRoutes.primaryTabRoutes.size + BAQuestRoutes.secondaryRoutes.size,
+            BAQuestRoutes.allRegisteredRoutes.size
+        )
+    }
+
+    @Test
+    fun drawerCatalog_includesSingleRoadmapItemInCareerGroup_andConsolidatedAiMentorInLearningGroup() {
+        val roadmapEntries = DrawerNavigationCatalog.destinations.filter {
+            it.route == BAQuestRoutes.ROADMAP
+        }
+        assertEquals(1, roadmapEntries.size)
+        val roadmapEntry = roadmapEntries.first()
+        assertEquals(DrawerGroupId.CAREER, roadmapEntry.group)
+        assertEquals("job_ready_roadmap", roadmapEntry.id)
+        assertEquals("drawer_item_roadmap", roadmapEntry.testTag)
+
+        // Drawer group order: Main Workspace -> Learning & Practice -> My Career -> Settings & Support
+        assertEquals(
+            listOf(
+                DrawerGroupId.WORKSPACE,
+                DrawerGroupId.LEARNING,
+                DrawerGroupId.CAREER,
+                DrawerGroupId.SETTINGS
+            ),
+            DrawerGroupId.entries
+        )
+        assertEquals(
+            listOf("ba_lifecycle", "quiz", "ai_mentor"),
+            DrawerNavigationCatalog.destinationsFor(DrawerGroupId.LEARNING).map { it.id }
+        )
+        assertEquals(
+            BAQuestRoutes.ASSISTANT,
+            DrawerNavigationCatalog.destinationsFor(DrawerGroupId.LEARNING)
+                .first { it.id == "ai_mentor" }.route
+        )
+        assertEquals(
+            listOf("job_ready_roadmap", "profile", "badges"),
+            DrawerNavigationCatalog.destinationsFor(DrawerGroupId.CAREER).map { it.id }
+        )
+
+        // Primary tabs unchanged and no duplicate drawer or route entries
+        assertEquals(listOf("home", "workspace", "chat", "kanban"), BAQuestRoutes.primaryTabRoutes)
+        assertFalse(BAQuestRoutes.ROADMAP in BAQuestRoutes.primaryTabRoutes)
+        assertTrue(BAQuestRoutes.ROADMAP in BAQuestRoutes.secondaryRoutes)
+        assertTrue(BAQuestRoutes.primaryTabRoutes.toSet().intersect(BAQuestRoutes.secondaryRoutes).isEmpty())
+
+        val drawerRoutes = DrawerNavigationCatalog.destinations.mapNotNull { it.route }
+        assertTrue(drawerRoutes.none { it in BAQuestRoutes.primaryTabRoutes })
+        assertEquals(drawerRoutes.size, drawerRoutes.toSet().size)
     }
 
     @Test
@@ -588,5 +662,20 @@ class NavigationAndMissionPhase2Test {
         assertEquals("Guest BA", guestState.userDisplayName)
         assertEquals(guestProject.id, guestState.activeProject?.id)
         assertEquals(120, guestState.totalXp)
+    }
+
+    @Test
+    fun homeMissionPresentationFormatter_simplifiesActionAndSurfacesExpandableSupportingInfo() {
+        assertFalse(HomeMissionDefaults.MISSION_DETAILS_EXPANDED_BY_DEFAULT)
+
+        val fresh = sampleProject()
+        val mission = CurrentMissionResolver.resolveMission(fresh)
+        val summary = HomeMissionPresentationFormatter.summarize(mission)
+
+        assertTrue(summary.conciseAction.length <= HomeMissionDefaults.CONCISE_ACTION_MAX_CHARS)
+        assertTrue(summary.conciseAction.isNotBlank())
+        assertTrue(summary.hasSupportingDetails)
+        assertEquals("Continue Mission", mission.ctaLabel)
+        assertEquals(MissionDestination.STAKEHOLDER_CHAT, mission.destination)
     }
 }

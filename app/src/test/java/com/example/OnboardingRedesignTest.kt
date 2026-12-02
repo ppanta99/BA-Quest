@@ -29,6 +29,19 @@ class OnboardingRedesignTest {
             }
         }
         assertEquals(R.string.onboarding_action_get_started, OnboardingSlideCatalog.slides.first().primaryButtonRes)
+        assertEquals(
+            listOf(
+                R.string.onboarding_slide1_title,
+                R.string.onboarding_slide2_title,
+                R.string.onboarding_slide3_title,
+                R.string.onboarding_slide4_title,
+                R.string.onboarding_slide5_title
+            ),
+            OnboardingSlideCatalog.slides.map { it.titleRes }
+        )
+        assertEquals(R.string.onboarding_action_next, OnboardingSlideCatalog.slides[1].primaryButtonRes)
+        assertEquals(R.string.onboarding_action_next, OnboardingSlideCatalog.slides[2].primaryButtonRes)
+        assertEquals(R.string.onboarding_action_next, OnboardingSlideCatalog.slides[3].primaryButtonRes)
     }
 
     @Test
@@ -39,6 +52,11 @@ class OnboardingRedesignTest {
         assertEquals(4, OnboardingSlideCatalog.initialPageFor(onboardingCompleted = true, isReplayMode = false))
         // Replaying onboarding from Settings always starts at Slide 1 (index 0)
         assertEquals(0, OnboardingSlideCatalog.initialPageFor(onboardingCompleted = true, isReplayMode = true))
+
+        // Returning user detection covers both explicit onboarding completion and pre-existing local progress
+        assertFalse(OnboardingSlideCatalog.isReturningSignedOutUser(onboardingCompleted = false, hasLocalProgress = false))
+        assertTrue(OnboardingSlideCatalog.isReturningSignedOutUser(onboardingCompleted = true, hasLocalProgress = false))
+        assertTrue(OnboardingSlideCatalog.isReturningSignedOutUser(onboardingCompleted = false, hasLocalProgress = true))
 
         // Forward, backward, and skip bounds
         assertEquals(1, OnboardingSlideCatalog.nextPageFor(0))

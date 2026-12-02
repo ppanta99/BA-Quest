@@ -1050,6 +1050,7 @@ fun FutureCareerIllustration(
     val primary = MaterialTheme.colorScheme.primary
     val primaryContainer = MaterialTheme.colorScheme.primaryContainer
     val onSurface = MaterialTheme.colorScheme.onSurface
+    val surfaceCard = MaterialTheme.colorScheme.surfaceContainerLowest
 
     Box(
         modifier = modifier
@@ -1138,7 +1139,7 @@ fun FutureCareerIllustration(
             // Glowing achievement star emblem at top-right corner of briefcase
             val badgeCenter = Offset(caseLeft + caseW - 6f, caseTop + 4f)
             drawCircle(
-                color = Color.White,
+                color = surfaceCard,
                 radius = 20f * enterScale,
                 center = badgeCenter
             )

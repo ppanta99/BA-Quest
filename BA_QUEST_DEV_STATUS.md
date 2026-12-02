@@ -8,7 +8,7 @@
 
 ## Current Status
 - **Current Software Development Phase**: Phase 2 — Navigation and UI/UX (**Completed**)
-- **Current Task**: Animated Five-Page Onboarding Redesign — **Completed**
+- **Current Task**: Navigation Drawer Reorganization & AI Mentor Consolidation — **Completed**
 - **Last Updated**: 2026-12-02
 
 ---
@@ -95,6 +95,12 @@
   - Implemented 5 animated pagination pill indicators, `Get Started` / `Continue` primary CTAs, accessible `Back` buttons on pages 2–5, `Skip` directly to Slide 5 on pages 1–4, and `BackHandler` support.
   - Restricted **Continue with Google** (existing `CredentialManager` flow) and **Continue as Guest** (existing `BAQuestDataStore` local mode) strictly to Slide 5 without delaying button interactivity.
   - Persisted `onboarding_completed` in `BAQuestDataStore` so first-time users see Slides 1–5, returning authenticated or guest users skip straight into the app, returning signed-out users land directly on Slide 5, and signed-in/guest users can **Replay Onboarding Tour** from `SettingsScreen` without affecting XP, projects, or accounts.
+- **Job-Ready Roadmap Feature & Accessibility Fix (Verified & Completed 2026-12-02)**:
+  - Added pure non-persisted `JobReadyRoadmapEngine` (`JobReadyRoadmapModels.kt`, 10/10 tests passing), registered secondary route `job_ready_roadmap`, built stateless `JobReadyRoadmapScreen.kt`, added `HomeJobReadyRoadmapCard` on `HomeDashboardScreen.kt`, and added adaptive drawer entry with accessible large-font wrapping.
+- **Navigation Drawer Reorganization & AI Mentor Consolidation (Verified & Completed 2026-12-02)**:
+  - Reorganised `BAQuestNavigationDrawer.kt` (`DrawerNavigationCatalog`) into **Main Workspace** (`meeting_log`, `project_history`), **Learning & Practice** (`ba_lifecycle`, `quiz`, `ai_mentor`), **My Career** (`job_ready_roadmap`, `profile`, `badges`), and **Settings & Support** (`settings`, `theme_toggle`), eliminating duplication with the 4 primary bottom-navigation tabs (`home`, `workspace`, `chat`, `kanban`) and tightening vertical spacing while enforcing `48.dp` minimum touch targets on every header and row (`DrawerNavRow`).
+  - Consolidated **AI Project Assistant** and **BA Tips & Next-Step Guide** into one **AI Mentor** drawer destination (`route = "assistant"`) while exposing an accessible **Tips & Guide** button directly inside `AssistantScreen.kt` (phone header and tablet sidebar) wired to `viewModel::openConfusionHelper` so `BAConfusionHelperDialog` remains 1-tap accessible.
+  - Updated `NavigationAndMissionPhase2Test.kt` drawer catalog assertions (19/19 tests passing) while preserving all existing routes, user data, and light/dark themes.
 
 ---
 
@@ -124,19 +130,25 @@
 - **Phase 2 (Task 2.12)**: `BALifecycleStudioScreen.kt`, `BA_QUEST_DEV_STATUS.md`.
 - **Phase 2 (Earlier Core)**: `BadgesAchievementsScreen.kt`, `SettingsScreen.kt`, `KanbanScreen.kt`.
 - **Onboarding Redesign (2026-12-02)**: `OnboardingIllustrations.kt` (new), `AuthScreen.kt`, `BAQuestDataStore.kt`, `MainActivity.kt`, `SettingsScreen.kt`, `BAQuestApp.kt`, `strings.xml`, `OnboardingRedesignTest.kt` (new).
+- **Job-Ready Roadmap (2026-12-02)**: `JobReadyRoadmapModels.kt` (new), `JobReadyRoadmapScreen.kt` (new), `HomeDashboardScreen.kt`, `BAQuestNavigationDrawer.kt`, `BAQuestApp.kt`, `strings.xml`, `JobReadyRoadmapEngineTest.kt` (new), `NavigationAndMissionPhase2Test.kt`.
+- **Navigation Drawer Reorganization & AI Mentor Consolidation (2026-12-02)**: `BAQuestNavigationDrawer.kt`, `AssistantScreen.kt`, `BAQuestApp.kt`, `strings.xml`, `NavigationAndMissionPhase2Test.kt`.
 - **Checkpoint**: `BA_QUEST_DEV_STATUS.md`.
 
 ---
 
 ## Verification Record
-- **Last Successful Build**: `compile_applet` — **PASSED** (`Build succeeded - the applet is compiled`, verified 2026-12-02 after Onboarding Redesign).
-- **Last Executed Regression Tests**: Executed via `gradle :app:testDebugUnitTest --tests ...` (2026-12-02) — **27 / 27 PASSED** (`BUILD SUCCESSFUL`):
-  - `OnboardingRedesignTest` (2/2 passed)
-  - `NavigationAndMissionPhase2Test` (16/16 passed)
-  - `ThemeDesignSystemPhase2Test` (4/4 passed)
-  - `CoreFoundationPhase1Test` (5/5 passed)
+- **Last Successful Build**: `compile_applet` — **PASSED** (`Build succeeded - the applet is compiled`, verified 2026-12-02).
+- **Last Executed Full JVM Unit Test Suite**: Executed via `gradle :app:testDebugUnitTest` (2026-12-02) — **79 / 79 PASSED across 17 test classes** (`BUILD SUCCESSFUL`, 0 failures, 0 errors, 0 skipped):
+  - `NavigationAndMissionPhase2Test` (19/19 passed)
+  - `JobReadyRoadmapEngineTest` (10/10 passed)
+  - `StakeholderManagerTest` (7/7 passed)
+  - `CoreFoundationPhase1Test` (5/5 passed), `LevelProgressionAndBadgesTest` (5/5 passed), `ProjectScenarioEngineTest` (5/5 passed)
+  - `ThemeDesignSystemPhase2Test` (4/4 passed), `BALifecycleEngineTest` (4/4 passed), `HumanSpeechAndReactorTest` (4/4 passed), `StakeholderPhaseStateMachineTest` (4/4 passed)
+  - `BAAnalysisEngineTest` (3/3 passed)
+  - `OnboardingRedesignTest` (2/2 passed), `MilestoneProgressCalculatorTest` (2/2 passed), `VoicePitchResolverTest` (2/2 passed)
+  - `ExampleRobolectricTest` (1/1 passed), `ExampleUnitTest` (1/1 passed), `ProjectSummaryGeneratorTest` (1/1 passed)
 - **Not Executed / Environment-Blocked Tests**:
-  - `ExampleRobolectricTest` and `androidTest/ExampleInstrumentedTest.kt` / live device Compose UI tests (swipe gestures, pager animations, Credential Manager Google Sign-In sheet, light/dark mode & small-screen visual layout, reduced-motion toggle): cannot execute in this container because no ADB or Android emulator is available.
+  - `androidTest/ExampleInstrumentedTest.kt` and live-device Compose UI checks (touch-target layout spacing on small screens, light/dark drawer appearance, interactive `AI Mentor` + `Tips & Guide` flow): cannot execute in this container because no ADB or Android emulator is available.
 
 ---
 

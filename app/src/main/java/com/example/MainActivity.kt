@@ -29,6 +29,7 @@ import com.example.data.remote.FirestoreUserRepository
 import com.example.data.remote.GeminiRepository
 import com.example.ui.BAQuestApp
 import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.OnboardingSlideCatalog
 import com.example.ui.theme.BAQuestTheme
 import com.example.viewmodel.BAQuestViewModel
 import com.google.firebase.Firebase
@@ -54,6 +55,8 @@ class MainActivity : ComponentActivity() {
             var currentUser by remember { mutableStateOf<FirebaseUser?>(Firebase.auth.currentUser) }
             val guestModeState by dataStore.guestModeFlow.collectAsStateWithLifecycle(initialValue = null)
             val onboardingCompletedState by dataStore.onboardingCompletedFlow.collectAsStateWithLifecycle(initialValue = null)
+            val storedState by dataStore.stateFlow.collectAsStateWithLifecycle(initialValue = null)
+            val currentLocalState = storedState
 
             DisposableEffect(Unit) {
                 val listener = FirebaseAuth.AuthStateListener { auth ->
@@ -149,11 +152,22 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                guestModeState == false && onboardingCompletedState != null -> {
-                    EdgeToEdgeThemeEffect(useDarkTheme = systemDark)
-                    BAQuestTheme(darkTheme = systemDark) {
+                guestModeState == false && onboardingCompletedState != null && currentLocalState != null -> {
+                    val authDarkTheme = when (currentLocalState.themePreference) {
+                        ThemePreference.SYSTEM -> systemDark
+                        ThemePreference.DARK -> true
+                        ThemePreference.LIGHT -> false
+                    }
+                    val isReturningUser = OnboardingSlideCatalog.isReturningSignedOutUser(
+                        onboardingCompleted = onboardingCompletedState == true,
+                        hasLocalProgress = currentLocalState.projects.isNotEmpty() ||
+                            currentLocalState.totalXp > 0 ||
+                            currentLocalState.quizAttempts.isNotEmpty()
+                    )
+                    EdgeToEdgeThemeEffect(useDarkTheme = authDarkTheme)
+                    BAQuestTheme(darkTheme = authDarkTheme) {
                         AuthScreen(
-                            initialOnboardingCompleted = onboardingCompletedState == true,
+                            initialOnboardingCompleted = isReturningUser,
                             onOnboardingCompleted = {
                                 scope.launch {
                                     dataStore.setOnboardingCompleted(true)
