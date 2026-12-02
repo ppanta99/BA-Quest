@@ -1,0 +1,332 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny all paths unless explicitly permitted below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+             id.size() >= 1 &&
+             id.size() <= 128 &&
+             id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             isValidId(data.userId) &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 &&
+             data.displayName.size() <= 100 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 254)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 1000)) &&
+             data.totalXp is int &&
+             data.totalXp >= 0 &&
+             data.totalXp <= 10000000 &&
+             data.unlockedMilestoneLevels is list &&
+             data.unlockedMilestoneLevels.size() <= 20 &&
+             (data.unlockedMilestoneLevels.size() == 0 || data.unlockedMilestoneLevels[0] is int) &&
+             data.questPassed is bool &&
+             (!('activeProjectId' in data) || (data.activeProjectId is string && data.activeProjectId.size() <= 128)) &&
+             data.mentorModeEnabled is bool &&
+             data.autoSpeakEnabled is bool &&
+             data.themePreference is string &&
+             data.themePreference.size() <= 16 &&
+             data.themePreference in ['SYSTEM', 'DARK', 'LIGHT'] &&
+             (!('personaVoicePitchOverrides' in data) || (data.personaVoicePitchOverrides is map && data.personaVoicePitchOverrides.size() <= 10)) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidUserProject(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             isValidId(data.userId) &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 200 &&
+             data.companyName is string &&
+             data.companyName.size() >= 1 &&
+             data.companyName.size() <= 150 &&
+             data.domain is string &&
+             data.domain.size() >= 1 &&
+             data.domain.size() <= 80 &&
+             data.summary is string &&
+             data.summary.size() >= 1 &&
+             data.summary.size() <= 2000 &&
+             data.businessGoal is string &&
+             data.businessGoal.size() >= 1 &&
+             data.businessGoal.size() <= 1500 &&
+             data.constraints is list &&
+             data.constraints.size() <= 20 &&
+             (data.constraints.size() == 0 || data.constraints[0] is string) &&
+             data.keyMetrics is list &&
+             data.keyMetrics.size() <= 20 &&
+             (data.keyMetrics.size() == 0 || data.keyMetrics[0] is string) &&
+             data.difficultyTier is int &&
+             data.difficultyTier >= 1 &&
+             data.difficultyTier <= 5 &&
+             data.difficultyLabel is string &&
+             data.difficultyLabel.size() >= 1 &&
+             data.difficultyLabel.size() <= 60 &&
+             data.userStories is list &&
+             data.userStories.size() <= 50 &&
+             (data.userStories.size() == 0 || data.userStories[0] is map) &&
+             data.chatsByPersona is map &&
+             data.chatsByPersona.size() <= 10 &&
+             data.roundtableMessages is list &&
+             data.roundtableMessages.size() <= 300 &&
+             (data.roundtableMessages.size() == 0 || data.roundtableMessages[0] is map) &&
+             data.stakeholderInsights is map &&
+             data.stakeholderInsights.size() <= 10 &&
+             data.bundledQuiz is list &&
+             data.bundledQuiz.size() <= 30 &&
+             (data.bundledQuiz.size() == 0 || data.bundledQuiz[0] is map) &&
+             data.analysisWorkspace is map &&
+             data.analysisWorkspace.size() <= 12 &&
+             data.createdAtMillis is int &&
+             data.createdAtMillis >= 0 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidQuizAttempt(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             isValidId(data.userId) &&
+             data.projectId is string &&
+             isValidId(data.projectId) &&
+             data.projectTitle is string &&
+             data.projectTitle.size() >= 1 &&
+             data.projectTitle.size() <= 200 &&
+             data.score is int &&
+             data.score >= 0 &&
+             data.score <= 50 &&
+             data.totalQuestions is int &&
+             data.totalQuestions >= 1 &&
+             data.totalQuestions <= 50 &&
+             data.score <= data.totalQuestions &&
+             data.xpEarned is int &&
+             data.xpEarned >= 0 &&
+             data.xpEarned <= 5000 &&
+             data.completedAtMillis is int &&
+             data.completedAtMillis >= 0 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Personal User Profile (PII isolated strictly to owner; never listable)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().keys().hasAll([
+                         'userId',
+                         'displayName',
+                         'totalXp',
+                         'unlockedMilestoneLevels',
+                         'questPassed',
+                         'mentorModeEnabled',
+                         'autoSpeakEnabled',
+                         'themePreference',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId',
+                         'displayName',
+                         'email',
+                         'photoUrl',
+                         'totalXp',
+                         'unlockedMilestoneLevels',
+                         'questPassed',
+                         'activeProjectId',
+                         'mentorModeEnabled',
+                         'autoSpeakEnabled',
+                         'themePreference',
+                         'personaVoicePitchOverrides',
+                         'createdAt',
+                         'updatedAt'
+                       ]);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action: Sync Google identity metadata
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'displayName', 'email', 'photoUrl', 'updatedAt'
+                         ]) ||
+                         // Action: Award user XP / Level Badges / Quest Passed status & active project
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'totalXp', 'unlockedMilestoneLevels', 'questPassed', 'activeProjectId', 'updatedAt'
+                         ]) ||
+                         // Action: Update workspace preferences / active project selection
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'activeProjectId',
+                           'mentorModeEnabled',
+                           'autoSpeakEnabled',
+                           'themePreference',
+                           'personaVoicePitchOverrides',
+                           'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 2. User's Personal BA Project History Subcollection
+      match /projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(projectId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(projectId) &&
+                         isValidUserProject(incoming()) &&
+                         incoming().keys().hasAll([
+                           'userId',
+                           'title',
+                           'companyName',
+                           'domain',
+                           'summary',
+                           'businessGoal',
+                           'constraints',
+                           'keyMetrics',
+                           'difficultyTier',
+                           'difficultyLabel',
+                           'userStories',
+                           'chatsByPersona',
+                           'roundtableMessages',
+                           'stakeholderInsights',
+                           'bundledQuiz',
+                           'analysisWorkspace',
+                           'createdAtMillis',
+                           'createdAt',
+                           'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId',
+                           'title',
+                           'companyName',
+                           'domain',
+                           'summary',
+                           'businessGoal',
+                           'constraints',
+                           'keyMetrics',
+                           'difficultyTier',
+                           'difficultyLabel',
+                           'userStories',
+                           'chatsByPersona',
+                           'roundtableMessages',
+                           'stakeholderInsights',
+                           'bundledQuiz',
+                           'analysisWorkspace',
+                           'createdAtMillis',
+                           'createdAt',
+                           'updatedAt'
+                         ]) &&
+                         exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(projectId) &&
+                         isValidUserProject(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().createdAtMillis == existing().createdAtMillis && (
+                           // Action: Update requirements confirmation & BA analysis workspace
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'analysisWorkspace', 'updatedAt'
+                           ]) ||
+                           // Action: Update stakeholder 1:1 chats or roundtable messages / decision pins
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'chatsByPersona', 'roundtableMessages', 'updatedAt'
+                           ]) ||
+                           // Action: Update Kanban user stories & acceptance criteria
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'userStories', 'updatedAt'
+                           ]) ||
+                           // Action: Full project workspace synchronization (chats, stories, analysis)
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'userStories',
+                             'chatsByPersona',
+                             'roundtableMessages',
+                             'analysisWorkspace',
+                             'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(projectId);
+      }
+
+      // 3. User's Immutable Quiz Attempt History Subcollection
+      match /quizAttempts/{attemptId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(attemptId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(attemptId) &&
+                         isValidQuizAttempt(incoming()) &&
+                         incoming().keys().hasAll([
+                           'userId',
+                           'projectId',
+                           'projectTitle',
+                           'score',
+                           'totalQuestions',
+                           'xpEarned',
+                           'completedAtMillis',
+                           'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId',
+                           'projectId',
+                           'projectTitle',
+                           'score',
+                           'totalQuestions',
+                           'xpEarned',
+                           'completedAtMillis',
+                           'createdAt'
+                         ]) &&
+                         exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(attemptId);
+      }
+    }
+  }
+}

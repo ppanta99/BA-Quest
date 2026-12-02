@@ -1,0 +1,8 @@
+{
+  "name": "BA Quest (Zero to Hero)",
+  "description": "Train to become a Business Analyst through AI-generated software projects, multi-persona stakeholder interviews with a Senior BA Mentor, an Agile Kanban board, and dynamic BA quizzes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><title>BA Quest</title><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "surface": "#faf9fe", "background": "#faf9fe", "on-surface": "#1a1b1f", "surface-container": "#eeedf3", "secondary-fixed-dim": "#c2c1ff", "surface-container-highest": "#e3e2e7", "outline": "#717786", "on-secondary-fixed": "#0c006b", "on-tertiary-fixed-variant": "#00531c", "on-primary": "#ffffff", "surface-bright": "#faf9fe", "surface-container-low": "#f4f3f8", "on-secondary-fixed-variant": "#332dbc", "primary-fixed-dim": "#adc6ff", "on-tertiary-fixed": "#002107", "tertiary-fixed-dim": "#53e16f", "on-background": "#1a1b1f", "on-tertiary-container": "#f7fff2", "on-primary-fixed-variant": "#004493", "on-tertiary": "#ffffff", "inverse-primary": "#adc6ff", "error": "#ba1a1a", "on-primary-fixed": "#001a41", "surface-variant": "#e3e2e7", "outline-variant": "#c1c6d7", "inverse-surface": "#2f3034", "primary-container": "#0070eb", "surface-tint": "#005bc1", "inverse-on-surface": "#f1f0f5", "on-secondary-container": "#fffbff", "on-error": "#ffffff", "surface-container-lowest": "#ffffff", "on-primary-container": "#fefcff", "on-surface-variant": "#414755", "on-secondary": "#ffffff", "secondary-container": "#6462ec", "primary-fixed": "#d8e2ff", "surface-dim": "#dad9df", "on-error-container": "#93000a", "tertiary-fixed": "#72fe88", "secondary": "#4a47d2", "surface-container-high": "#e9e7ed", "tertiary-container": "#008733", "secondary-fixed": "#e2dfff", "error-container": "#ffdad6", "tertiary": "#006b27", "primary": "#0058bc" }, borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, spacing: { "space-md": "1rem", "space-xl": "2rem", "gutter-desktop": "1.5rem", "space-xs": "0.25rem", "margin": "1rem", "gutter": "1rem", "space-lg": "1.25rem", "space-sm": "0.5rem", "margin-desktop": "2.5rem", "gutter-tablet": "1.25rem", "margin-tablet": "1.5rem" }, fontFamily: { "caption": ["Inter"], "body-md": ["Inter"], "headline-sm": ["Inter"], "display-lg": ["Inter"], "body-lg": ["Inter"], "display-lg-mobile": ["Inter"], "label-sm": ["Inter"], "label-md": ["Inter"], "headline-md": ["Inter"], "body-sm": ["Inter"], "headline-lg": ["Inter"] }, fontSize: { "caption": ["10px", { lineHeight: "12px", letterSpacing: "0.02em", fontWeight: "600" }], "body-md": ["15px", { lineHeight: "20px", letterSpacing: "0em", fontWeight: "400" }], "headline-sm": ["17px", { lineHeight: "22px", letterSpacing: "-0.008em", fontWeight: "600" }], "display-lg": ["34px", { lineHeight: "41px", letterSpacing: "-0.02em", fontWeight: "700" }], "body-lg": ["17px", { lineHeight: "22px", letterSpacing: "-0.005em", fontWeight: "400" }], "display-lg-mobile": ["28px", { lineHeight: "34px", letterSpacing: "-0.015em", fontWeight: "700" }], "label-sm": ["11px", { lineHeight: "13px", letterSpacing: "0.015em", fontWeight: "500" }], "label-md": ["12px", { lineHeight: "16px", letterSpacing: "0.01em", fontWeight: "500" }], "headline-md": ["20px", { lineHeight: "25px", letterSpacing: "-0.01em", fontWeight: "600" }], "body-sm": ["13px", { lineHeight: "18px", letterSpacing: "0.005em", fontWeight: "400" }], "headline-lg": ["22px", { lineHeight: "28px", letterSpacing: "-0.012em", fontWeight: "600" }] } } } }</script><style>@layer base{html,body{width:100%;margin:0;padding:0;min-height:100vh;}body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface text-on-surface antialiased flex flex-col min-h-screen selection:bg-primary-fixed selection:text-on-primary-fixed"><header class="fixed top-0 w-full z-50 pt-safe bg-surface/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-14 px-margin flex items-center justify-between gap-space-sm"><div class="flex items-center gap-space-xs min-w-0"><div class="flex items-center gap-1.5 shrink-0"><span class="w-2 h-2 rounded-full bg-tertiary"></span><span class="font-headline-sm text-headline-sm text-on-surface tracking-tight truncate">BA Quest</span></div><div class="inline-flex items-center px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm shrink-0 ml-1.5"><span class="font-semibold text-primary mr-1">Lvl 1</span><span>•</span><span class="ml-1 font-medium">175 XP</span></div></div><div class="flex items-center gap-space-xs shrink-0"><button aria-label="Toggle appearance" class="w-11 h-11 flex items-center justify-center rounded-full text-on-surface-variant hover:text-on-surface active:scale-95 transition-transform" id="theme-toggle" onclick="document.documentElement.classList.toggle('dark');const icon=this.querySelector('.material-symbols-outlined');icon.innerText=document.documentElement.classList.contains('dark')?'light_mode':'dark_mode';" type="button"><span class="material-symbols-outlined text-[20px]">dark_mode</span></button><a aria-label="Profile" class="w-11 h-11 flex items-center justify-center active:scale-95 transition-transform" data-path="profile-settings" href="#"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></a></div></div></header><main class="flex-1 flex flex-col relative w-full pt-14 pb-20 bg-surface"><div class="flex flex-col w-full">
+<!-- Content Canvas Clamp -->
+<div class="w-full max-w-xl mx-auto px-margin space-y-space-md py-space-sm">
+<!-- Top Summary Card: Project Overview & Acceptance Baselines -->
+<section class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm">
+<div class="flex items-start justify-between gap-space-sm">
+<div class="min-w-0">
+<div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-caption text-caption mb-1">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+            ACTIVE REQUIREMENT DISCOVERY
+          </div>
+<h1 class="font-headline-md text-headline-md text-on-surface tracking-tight truncate">SmartFleet Dynamic Routing Engine</h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5 line-clamp-1">Enterprise telemetry, verified trade-offs &amp; acceptance baselines</p>
+</div>
+<button aria-label="Export Archive" class="w-9 h-9 rounded-full bg-surface-container flex items-center justify-center text-on-surface-variant active:scale-95 transition-transform shrink-0" type="button">
+<span class="material-symbols-outlined text-[19px]">ios_share</span>
+</button>
+</div>
+<!-- Segmented Snapshot Row -->
+<div class="grid grid-cols-3 gap-2 mt-space-md pt-space-sm">
+<div class="bg-surface-container-low rounded-lg p-2.5 text-center flex flex-col items-center justify-center">
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold">1</span>
+<span class="font-caption text-caption text-on-surface-variant mt-0.5">Interaction</span>
+</div>
+<div class="bg-surface-container-low rounded-lg p-2.5 text-center flex flex-col items-center justify-center">
+<span class="font-headline-sm text-headline-sm text-primary font-semibold">3</span>
+<span class="font-caption text-caption text-on-surface-variant mt-0.5">Key Decisions</span>
+</div>
+<div class="bg-surface-container-low rounded-lg p-2.5 text-center flex flex-col items-center justify-center">
+<span class="font-headline-sm text-headline-sm text-tertiary font-semibold">1/4</span>
+<span class="font-caption text-caption text-on-surface-variant mt-0.5">Stakeholders</span>
+</div>
+</div>
+</section>
+<!-- Search & Filter Controls -->
+<section class="space-y-space-sm">
+<!-- Search Input (Apple Spotlight Style) -->
+<div class="relative w-full">
+<div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-on-surface-variant">
+<span class="material-symbols-outlined text-[18px]">search</span>
+</div>
+<input class="w-full bg-surface-container h-10 pl-9 pr-8 rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:bg-surface-container-lowest transition-colors" id="log-search-input" placeholder="Search transcripts, topics, constraints..." type="search"/>
+<button aria-label="Clear text" class="hidden absolute inset-y-0 right-0 pr-2.5 flex items-center text-on-surface-variant hover:text-on-surface" id="clear-search-btn" type="button">
+<span class="material-symbols-outlined text-[16px]">cancel</span>
+</button>
+</div>
+<!-- Segmented Chips Carousel -->
+<div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-nowrap scrollbar-none" id="filter-chip-group">
+<button class="filter-chip active-chip px-3 py-1.5 rounded-full font-label-md text-label-md bg-on-surface text-surface transition-all active:scale-95 shrink-0" data-filter="all" type="button">
+          All (4)
+        </button>
+<button class="filter-chip px-3 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-highest text-on-surface-variant transition-all active:scale-95 shrink-0" data-filter="decisions" type="button">
+          Decisions (3)
+        </button>
+<button class="filter-chip px-3 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-highest text-on-surface-variant transition-all active:scale-95 shrink-0" data-filter="business" type="button">
+          Business Stakeholder (2)
+        </button>
+<button class="filter-chip px-3 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-highest text-on-surface-variant transition-all active:scale-95 shrink-0" data-filter="architecture" type="button">
+          Architecture (1)
+        </button>
+</div>
+</section>
+<!-- Verified Interview & Decision Log Card -->
+<article class="bg-surface-container-lowest rounded-xl p-space-md space-y-space-md shadow-sm transition-all" id="entry-elena">
+<!-- Card Header: Profile, Role & Time -->
+<header class="flex items-start justify-between gap-2">
+<div class="flex items-center gap-3 min-w-0">
+<div class="relative w-11 h-11 shrink-0">
+<img class="w-11 h-11 rounded-full object-cover bg-surface-container" data-alt="Editorial headshot of Elena Vance, mid-forties executive woman with sleek hair, crisp professional blazer, natural studio rim lighting, neutral slate studio backdrop, modern corporate leadership aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD1BrS0MOX4fmfDlrGGvF5EvK8EQV6iPUMclrEC95ZNRuqLO0rKmhev6hL6Mldi8hjZGRtL5JLeiiXRHy1yO2z-SGMXgwvKRJsSLkTAKOpMnCTrlhpaZIoIuOI4WD6g_I_evOpuY8WfkrdeMGbq--B-umqbrV6q0fjH-nmhQ2XHk_EaAWwiZ78JI5SXZ63LiXTV5tC0OYiOelrTfxBGXq4FID2F8j-gQO_CU8D19nbL"/>
+<span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-tertiary-container flex items-center justify-center">
+<span class="w-1.5 h-1.5 rounded-full bg-surface"></span>
+</span>
+</div>
+<div class="min-w-0">
+<div class="flex items-center gap-1.5">
+<h2 class="font-headline-sm text-headline-sm text-on-surface truncate font-semibold">Elena Vance</h2>
+<span class="px-1.5 py-0.2 rounded bg-surface-container text-on-surface-variant font-caption text-caption uppercase">Business</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">VP of Global Fleet Operations</p>
+</div>
+</div>
+<div class="text-right shrink-0">
+<time class="font-label-sm text-label-sm text-on-surface-variant block">Today · 11:10 PM</time>
+<span class="inline-flex items-center gap-1 font-caption text-caption text-tertiary font-medium">
+<span class="material-symbols-outlined text-[13px]" style="font-variation-settings: 'FILL' 1;">verified</span>
+            Audited
+          </span>
+</div>
+</header>
+<!-- Verified KPI Pill Banner -->
+<div class="bg-surface-container-low rounded-lg p-2.5 flex items-center justify-between">
+<div class="flex items-center gap-2 min-w-0">
+<div class="w-6 h-6 rounded-full bg-tertiary/15 text-tertiary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[15px]">flag</span>
+</div>
+<div class="truncate">
+<p class="font-label-md text-label-md text-on-surface font-semibold truncate">Critical KPI Confirmed</p>
+<p class="font-caption text-caption text-on-surface-variant truncate">Sponsor-level operational mandate</p>
+</div>
+</div>
+<div class="shrink-0 flex items-center gap-1 bg-surface-container-lowest px-2 py-1 rounded">
+<span class="font-caption text-caption text-on-surface-variant">Confidence:</span>
+<span class="font-label-sm text-label-sm text-tertiary font-bold">98%</span>
+</div>
+</div>
+<!-- Question Context -->
+<div class="space-y-1">
+<span class="font-caption text-caption text-on-surface-variant uppercase tracking-wider font-semibold">Prompt Asked by Lead BA</span>
+<p class="font-body-md text-body-md text-on-surface font-medium leading-snug">
+          “What is the #1 business KPI this dynamic routing release must move to justify phase 2 budget?”
+        </p>
+</div>
+<!-- Verbatim Quote Block (Apple Notes Style Inset) -->
+<div class="bg-surface-container-low rounded-lg p-3.5 space-y-2">
+<div class="flex items-center justify-between text-on-surface-variant">
+<span class="font-caption text-caption font-semibold tracking-wider uppercase flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">format_quote</span>
+            Verbatim Transcript
+          </span>
+<button aria-label="Copy transcript" class="font-caption text-caption text-primary hover:underline" data-quote="Without an 18% turnaround compression, our regional dispatchers will continue overriding the ML routes manually." onclick="navigator.clipboard?.writeText(this.dataset.quote); this.innerText='Copied!';" type="button">Copy</button>
+</div>
+<blockquote class="font-body-md text-body-md text-on-surface italic leading-relaxed">
+          “If we don’t trim last-mile turnaround times by at least 18% during peak freight hours, this algorithm is dead on arrival. Regional dispatchers will simply override automated dispatches with manual route sheets. That 18% benchmark is our absolute go/no-go line for phase 2 funding.”
+        </blockquote>
+</div>
+<!-- Apple Voice Memo Audio Waveform Player -->
+<div class="bg-surface-container-high rounded-xl p-3 space-y-2">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[18px]">mic</span>
+<span class="font-label-sm text-label-sm text-on-surface font-semibold tracking-tight">Audio Note · Session #08</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-mono" id="audio-time">0:14 / 0:42</span>
+</div>
+<!-- Waveform Scrubbing Track -->
+<div class="flex items-center gap-3 pt-1">
+<!-- Play / Pause Button -->
+<button aria-label="Play recording snippet" class="w-10 h-10 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0 active:scale-95 shadow-sm transition-transform" id="waveform-play-btn" type="button">
+<span class="material-symbols-outlined text-[20px]" id="play-icon" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+<!-- Flat Waveform Scrub Bars -->
+<div class="flex-1 flex items-center justify-between h-9 px-1 gap-1 cursor-pointer select-none" id="waveform-container" title="Click bar to scrub">
+<!-- Generated bar graph items (Simulating Voice Memos flat bars) -->
+<span class="w-1 bg-primary rounded-full h-3 transition-all"></span>
+<span class="w-1 bg-primary rounded-full h-5 transition-all"></span>
+<span class="w-1 bg-primary rounded-full h-7 transition-all"></span>
+<span class="w-1 bg-primary rounded-full h-4 transition-all"></span>
+<span class="w-1 bg-primary rounded-full h-6 transition-all"></span>
+<span class="w-1 bg-primary rounded-full h-8 transition-all"></span>
+<span class="w-1 bg-primary rounded-full h-5 transition-all"></span>
+<span class="w-1 bg-primary rounded-full h-7 transition-all"></span>
+<span class="w-1 bg-primary rounded-full h-9 transition-all"></span>
+<span class="w-1 bg-primary rounded-full h-6 transition-all"></span>
+<span class="w-1 bg-primary rounded-full h-4 transition-all"></span>
+<span class="w-1 bg-primary rounded-full h-6 transition-all"></span>
+<span class="w-1 bg-surface-container-highest rounded-full h-5 transition-all"></span>
+<span class="w-1 bg-surface-container-highest rounded-full h-8 transition-all"></span>
+<span class="w-1 bg-surface-container-highest rounded-full h-7 transition-all"></span>
+<span class="w-1 bg-surface-container-highest rounded-full h-5 transition-all"></span>
+<span class="w-1 bg-surface-container-highest rounded-full h-3 transition-all"></span>
+<span class="w-1 bg-surface-container-highest rounded-full h-6 transition-all"></span>
+<span class="w-1 bg-surface-container-highest rounded-full h-8 transition-all"></span>
+<span class="w-1 bg-surface-container-highest rounded-full h-4 transition-all"></span>
+<span class="w-1 bg-surface-container-highest rounded-full h-6 transition-all"></span>
+<span class="w-1 bg-surface-container-highest rounded-full h-5 transition-all"></span>
+<span class="w-1 bg-surface-container-highest rounded-full h-3 transition-all"></span>
+</div>
+</div>
+</div>
+<!-- Extracted Requirement Box -->
+<div class="bg-surface-container-low rounded-lg p-3 space-y-1.5">
+<div class="flex items-center gap-1.5 text-primary">
+<span class="material-symbols-outlined text-[16px]">memory</span>
+<span class="font-label-sm text-label-sm font-semibold uppercase tracking-wider">Extracted Non-Functional Requirement</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface">
+<strong class="font-semibold text-primary">Extracted NFR-04:</strong> 18% Last-mile delivery turnaround reduction benchmarked against baseline Q3 operational telemetry during peak load.
+        </p>
+</div>
+<!-- Decision Action CTAs -->
+<div class="grid grid-cols-2 gap-2 pt-1">
+<button class="h-11 px-3 rounded-lg bg-surface-container text-on-surface font-headline-sm text-body-md font-semibold text-center flex items-center justify-center gap-1.5 active:scale-95 transition-transform" id="btn-convert-ac" onclick="this.innerText='Converted ✓'; this.classList.replace('text-on-surface','text-tertiary');" type="button">
+<span class="material-symbols-outlined text-[18px]">checklist</span>
+          Convert to AC
+        </button>
+<button class="h-11 px-3 rounded-lg bg-primary text-on-primary font-headline-sm text-body-md font-semibold text-center flex items-center justify-center gap-1.5 active:scale-95 transition-transform shadow-sm" id="btn-followup" type="button">
+<span class="material-symbols-outlined text-[18px]">outgoing_mail</span>
+          Follow-up Interview
+        </button>
+</div>
+</article>
+<!-- Stakeholder Pipeline Section -->
+<section class="space-y-space-sm pt-space-xs pb-space-lg">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-semibold">Stakeholder Discovery Pipeline</h3>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">3 Pending</span>
+</div>
+<button class="font-label-md text-label-md text-primary font-medium hover:underline" type="button">Manage All</button>
+</div>
+<!-- Upcoming Stakeholder Card: Marcus Thorne -->
+<div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm space-y-space-sm">
+<div class="flex items-start justify-between gap-2">
+<div class="flex items-center gap-3 min-w-0">
+<div class="relative w-10 h-10 shrink-0">
+<img class="w-10 h-10 rounded-full object-cover bg-surface-container" data-alt="Editorial portrait of Marcus Thorne, senior enterprise software architect in late thirties, wearing spectacles and casual crewneck sweater, quiet engineering confidence, soft natural studio backlighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBMzH-qOzzMZtifloUR8wsH0vUGQ3zbjQ5hDXz3hlI2y3NtIKiTPEk8enCCGqSBwz7otTeute05VMtiyCoqTPkFkNmZetyNeF1MNQqbr2a8Qyh1LFcP16KVobWsqmrVlJwFDO2Xk4sbIU_yRjO14RFQimYaNbOs1owQV-rOBcYwOYUEsapv5C1ty-zK-XLBGA49SjuvkYaC3MGp0f_Vs8h46fnCgCv2WbEw2l309Gu5"/>
+<span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-secondary-container"></span>
+</div>
+<div class="min-w-0">
+<div class="flex items-center gap-1.5">
+<h4 class="font-body-lg text-body-lg text-on-surface font-semibold truncate">Marcus Thorne</h4>
+<span class="px-1.5 py-0.2 rounded bg-surface-container text-on-surface-variant font-caption text-caption uppercase">Architecture</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Principal Distributed Systems Architect</p>
+</div>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-surface-container font-caption text-caption text-secondary font-medium shrink-0">
+            Scheduled: 2:00 PM
+          </span>
+</div>
+<!-- Pending Question / Constraint -->
+<div class="bg-surface-container-low rounded-lg p-3 space-y-1">
+<span class="font-caption text-caption text-on-surface-variant font-semibold uppercase tracking-wider flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">contact_support</span>
+            Pending Inquiry Target
+          </span>
+<p class="font-body-sm text-body-sm text-on-surface">
+            Latency budget &amp; event ingest fallback SLA when 4G telemetry drops on high-altitude transit corridors.
+          </p>
+</div>
+<!-- Bottom Action Row -->
+<div class="flex items-center justify-between pt-1">
+<span class="font-caption text-caption text-on-surface-variant flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">history</span>
+            Last touched 2 days ago
+          </span>
+<button class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-surface-container text-primary font-label-md text-label-md font-semibold active:scale-95 transition-transform" type="button">
+<span>Prepare Questions</span>
+<span class="material-symbols-outlined text-[15px]">arrow_forward</span>
+</button>
+</div>
+</div>
+</section>
+</div>
+</div>
+<script>
+  // Filter chips micro-interaction
+  const filterChips = document.querySelectorAll('.filter-chip');
+  filterChips.forEach(chip => {
+    chip.addEventListener('click', () => {
+      filterChips.forEach(c => {
+        c.classList.remove('bg-on-surface', 'text-surface');
+        c.classList.add('bg-surface-container-highest', 'text-on-surface-variant');
+      });
+      chip.classList.remove('bg-surface-container-highest', 'text-on-surface-variant');
+      chip.classList.add('bg-on-surface', 'text-surface');
+    });
+  });
+
+  // Search micro-interaction
+  const searchInput = document.getElementById('log-search-input');
+  const clearBtn = document.getElementById('clear-search-btn');
+
+  searchInput.addEventListener('input', (e) => {
+    if (e.target.value.length > 0) {
+      clearBtn.classList.remove('hidden');
+    } else {
+      clearBtn.classList.add('hidden');
+    }
+  });
+
+  clearBtn.addEventListener('click', () => {
+    searchInput.value = '';
+    clearBtn.classList.add('hidden');
+    searchInput.focus();
+  });
+
+  // Voice memo player state toggle
+  const playBtn = document.getElementById('waveform-play-btn');
+  const playIcon = document.getElementById('play-icon');
+  const timeDisplay = document.getElementById('audio-time');
+  let isPlaying = false;
+  let timerInterval = null;
+  let currentSecond = 14;
+
+  playBtn.addEventListener('click', () => {
+    isPlaying = !isPlaying;
+    if (isPlaying) {
+      playIcon.innerText = 'pause';
+      timerInterval = setInterval(() => {
+        if (currentSecond < 42) {
+          currentSecond++;
+          timeDisplay.innerText = `0:${currentSecond < 10 ? '0' : ''}${currentSecond} / 0:42`;
+        } else {
+          currentSecond = 0;
+        }
+      }, 1000);
+    } else {
+      playIcon.innerText = 'play_arrow';
+      clearInterval(timerInterval);
+    }
+  });
+
+  // Waveform click scrub effect
+  const waveformBars = document.querySelectorAll('#waveform-container span');
+  waveformBars.forEach((bar, idx) => {
+    bar.addEventListener('click', (e) => {
+      e.stopPropagation();
+      waveformBars.forEach((b, i) => {
+        if (i <= idx) {
+          b.className = 'w-1 bg-primary rounded-full transition-all ' + b.className.split(' ').filter(c => c.startsWith('h-')).join(' ');
+        } else {
+          b.className = 'w-1 bg-surface-container-highest rounded-full transition-all ' + b.className.split(' ').filter(c => c.startsWith('h-')).join(' ');
+        }
+      });
+      const scrubSec = Math.round((idx / waveformBars.length) * 42);
+      currentSecond = scrubSec;
+      timeDisplay.innerText = `0:${currentSecond < 10 ? '0' : ''}${currentSecond} / 0:42`;
+    });
+  });
+</script></main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-surface/85 backdrop-blur-xl shadow-[0_-1px_8px_rgba(0,0,0,0.03)]" data-active-classes="text-primary font-medium"><div class="flex justify-around items-center h-16 px-space-xs max-w-lg mx-auto"><a class="flex flex-col items-center justify-center gap-0.5 min-w-[56px] h-11 text-on-surface-variant hover:text-on-surface transition-colors active:scale-95" data-path="projects" href="#"><span class="material-symbols-outlined text-[22px]">folder</span><span class="font-label-sm text-label-sm">Projects</span></a><a class="flex flex-col items-center justify-center gap-0.5 min-w-[56px] h-11 text-on-surface-variant hover:text-on-surface transition-colors active:scale-95" data-path="chat" href="#"><span class="material-symbols-outlined text-[22px]">chat_bubble</span><span class="font-label-sm text-label-sm">Chat</span></a><a aria-current="page" class="flex flex-col items-center justify-center gap-0.5 min-w-[56px] h-11 transition-colors active:scale-95 text-primary font-medium" data-path="log" href="#"><span class="material-symbols-outlined text-[22px]">auto_stories</span><span class="font-label-sm text-label-sm">Log</span></a><a class="flex flex-col items-center justify-center gap-0.5 min-w-[56px] h-11 text-on-surface-variant hover:text-on-surface transition-colors active:scale-95" data-path="kanban" href="#"><span class="material-symbols-outlined text-[22px]">view_kanban</span><span class="font-label-sm text-label-sm">Kanban</span></a><a class="flex flex-col items-center justify-center gap-0.5 min-w-[56px] h-11 text-on-surface-variant hover:text-on-surface transition-colors active:scale-95" data-path="quiz" href="#"><span class="material-symbols-outlined text-[22px]">quiz</span><span class="font-label-sm text-label-sm">Quiz</span></a></div></nav></body></html>

@@ -1,0 +1,151 @@
+# BA Quest — Development Status Checkpoint
+
+*Permanent Product Specification*: `public/assets/aistudio/BA_Quest_Master_Development_Prompt_6152d00d.pdf`  
+*Protocol*: Controlled Incremental Development (1 small task per session; stop and report after each task).  
+*Note*: The **7 Software Development Phases** below are distinct from the **Learner's Adaptive BA Lifecycle** (6 core BA phases + dynamic domain/scale-specific phases inside `BALifecycleEngine`).
+
+---
+
+## Current Status
+- **Current Software Development Phase**: Phase 2 — Navigation and UI/UX (**Completed**)
+- **Current Task**: Animated Five-Page Onboarding Redesign — **Completed**
+- **Last Updated**: 2026-12-02
+
+---
+
+## Seven-Phase Software Development Roadmap
+1. **Phase 1 — Core Foundation**: **Completed**
+2. **Phase 2 — Navigation and UI/UX**: **Completed (Tasks 2.1, 2.3–2.12 + Animated Five-Page Onboarding Redesign verified)**
+3. **Phase 3 — Realistic BA Workflows**: **Pending**
+4. **Phase 4 — Learning and Assessment**: **Pending**
+5. **Phase 5 — Virtual Workplace Simulation**: **Pending**
+6. **Phase 6 — Portfolio and Career Development**: **Pending**
+7. **Phase 7 — Final Quality and Release Readiness**: **Pending**
+
+---
+
+## Completed Tasks
+### Phase 1 — Core Foundation
+- Unified project progress calculation (`ProjectProgressEngine`) across Home, Workspace, Kanban, Milestones, and Project Summary (`BUG-002`, `BUG-021`).
+- Enforced stakeholder discovery before requirements baseline approval (`BUG-001`) and reordered Requirements milestones accordingly.
+- Implemented idempotent per-project XP ledger (`ProjectXpLedger`) preventing duplicate XP farming (`BUG-006`).
+- Added project/story validation, versioned requirement status history (`RequirementHistoryEntry`), AI reply sanitization, and shared AI project context (`ProjectStateValidator`, `GeminiRepository` — `BUG-003/004/005/008/009/013`).
+- Added actionable quality-gate blocker explanations (`BAGovernanceValidator` — `BUG-007`).
+- Added delete-project confirmation dialogs (`BUG-011`).
+- Preserved backwards-compatible Firestore serialization (12 keys in `analysisWorkspace`, matching deployed `firestore.rules` `size() <= 12`).
+- Added Phase 1 regression tests (`CoreFoundationPhase1Test`).
+
+### Phase 2 — Navigation and UI/UX
+- **Task 2.1 — Accessible Blue-and-White Material 3 Design System (Verified & Completed)**:
+  - Verified and completed `Color.kt` and `Theme.kt` for both Light and Dark Material 3 themes (WCAG 2.1 AA contrast, `surfaceTint = Color.Transparent`, theme-aware `BAQuestExtendedColors` via `MaterialTheme.baQuestColors`).
+  - Completed all 15 Material 3 typography slots in `Type.kt` using bundled `InterFontFamily` (`>= 12sp` floor, `BUG-014`) + `BAQuestMonoLabelStyle`, and expanded `DesignTokens.kt`.
+  - Added `ThemeDesignSystemPhase2Test.kt` (4/4 passing).
+- **Task 2.3 — Material 3 Navigation Drawer & Context-Preserving Navigation (Verified & Completed)**:
+  - Refined `BAQuestNavigationDrawer.kt` linked to the hamburger menu (`ModalNavigationDrawer`) with 4 expandable groups (`Main Workspace`, `Learning & Practice`, `Achievements & Portfolio`, `Settings & Support`) saved via `rememberSaveable`.
+  - Exposed testable `DrawerNavigationCatalog` verifying only implemented destinations exist (`Home`, `Workspace`, `Stakeholder Chat`, `Kanban & Backlog`, `Meeting Log & Decisions`, `BA Lifecycle Studio`, `AI Quiz`, `AI Project Assistant`, `BA Tips & Next-Step Guide`, `My BA Profile`, `Project History`, `Badges & Achievements`, `Settings`, `Theme Toggle`, plus `Sign Out`).
+  - Wired dedicated `project_history` route (`BAQuestApp.kt`) + `focusProjectHistory` auto-scroll (`ProfileScreen.kt`) and Active Project Context indicator in drawer header.
+- **Task 2.4 — Simplified 4-Tab Bottom Navigation & Route Preservation (Verified & Completed)**:
+  - Formalized `BAQuestRoutes` and `BAQuestTab` in `BAQuestApp.kt`, locking bottom navigation / navigation rail strictly to 4 primary destinations (`Home`, `Workspace`, `Chat`, `Kanban` — `BUG-024`) with `Quiz` and `Profile` routed via the navigation drawer.
+  - Verified `Meeting Log & Decision Register` (`meeting_log`) stays directly accessible from `WorkspaceScreen.kt` (under Stakeholders & Documentation and Project Milestones) as well as Chat, Kanban, Home Alerts, and Drawer.
+  - Added fallback to `Home` if `navController.popBackStack()` is empty on secondary routes, added `maxLines = 1` / `TextOverflow.Ellipsis` on `NavigationRailItem` labels, and updated remaining stale `"Projects tab"` / `"Go to Projects"` copy in `SharedComponents.kt`, `ProfileScreen.kt`, and `StakeholderPhaseStateMachine.kt` to `"Home"`.
+  - Added Task 2.4 unit tests in `NavigationAndMissionPhase2Test.kt` verifying the 4 primary tabs, drawer-only `Quiz` and `Profile` routing, `Meeting Log` route registration, and `activeProject` retention across UI state changes (8/8 passing).
+- **Task 2.5 — State-Driven `CurrentMissionResolver` & Adaptive BA Lifecycle Alignment (Verified & Completed)**:
+  - Updated `CurrentMissionResolver.kt` to accept `quizAttempts`, evaluate `ProjectProgressEngine.evaluate(project, quizAttempts)` and `BALifecycleEngine.evaluateLifecycleProgress(project)` once without duplicating `BAAnalysisEngine` progress logic, and query `BAGovernanceValidator.evaluateProjectReadiness(project)` for delivery blockers.
+  - Replaced hardcoded phase labels and the fixed `lifecycleCompletionPercent < 60` threshold with dynamic phase formatting from `BALifecyclePhase` and `lifecycle.nextStep` resolution across pre-delivery (`phaseNumber < 5`) and post-delivery (`CHANGE_MANAGEMENT`, Domain-Adaptive `DOMAIN_DATA_COMPLIANCE`, and Tier 3+ Scale-Adaptive `ENTERPRISE_SCALE_GOVERNANCE`) BA lifecycle steps.
+  - Added QA Review sign-off routing when incomplete stories remain strictly in `QA_REVIEW`, and quiz-score-aware final competency evaluation (`< 80%` recommends retake; `>= 80%` unlocks graduation).
+  - Updated `HomeDashboardScreen.kt` and `BAQuestApp.kt` to pass `uiState.quizAttempts` (and `uiState.totalXp`) into `CurrentMissionResolver` and `ProjectProgressEngine.evaluate`, and added 2 targeted tests in `NavigationAndMissionPhase2Test.kt` (10/10 passing).
+- **Task 2.6 — Simplified Home Dashboard & Duplicate Removal (Verified & Completed)**:
+  - Simplified `HomeDashboardScreen.kt` to show a compact greeting, compact `HomeActiveProjectCard` (clickable to open Workspace, `Switch (N)` chip with 48dp touch target, single unified `Overall Project Progress` indicator), streamlined `HomeCurrentMissionCard` (phase label, title, concise next step, deliverable strip, and primary `Continue Mission` button), and accessible `Start New <Difficulty> Project` secondary CTA.
+  - Removed duplicated inline `HomeWorkplaceInboxPreviewCard` from `HomeDashboardScreen.kt` (preserving `CurrentMissionResolver.buildInboxPreview` and `WorkplaceAlertsSheet` via the TopAppBar Alerts button), removed duplicate phase pill from `HomeActiveProjectCard`, and passed `quizAttempts` into `ProjectSwitcherDialog` for consistent progress calculation.
+  - Updated `HomeDashboardScreen(...)` call site in `BAQuestApp.kt` and added `activeMissionSteps_exposeContinueMissionCtaAndPreserveInboxAlerts` in `NavigationAndMissionPhase2Test.kt` (11/11 passing).
+- **Task 2.7 — Organised 6-Category Workspace Structure (Verified & Completed)**:
+  - Reorganised `WorkspaceScreen.kt` into 6 concise categories via `WorkspaceCategory` / `WorkspaceCategoryCatalog`: **Analysis** (`BA Lifecycle Studio`, `BA Analysis, MoSCoW & Risks` tab 1), **Requirements** (`Requirements & Baseline Approval` tab 0), **Stakeholders** (`1:1 Stakeholder Interviews`, `All-Hands Stakeholder Roundtable`), **Documentation** (`Meeting Log & Decision Register`), **Governance** (`BA Quality Gates & Stage Readiness` via `BAGovernanceValidator` + expandable `Project Milestones`), and **Delivery** (`Kanban Backlog & Sprint Board` + expandable `Key Metrics & Backlog Summary`).
+  - Preserved all existing functional destinations without introducing new unbuilt BA tools, and added `workspaceCategoryCatalog_organizesExistingFeaturesIntoSixCategories` in `NavigationAndMissionPhase2Test.kt` (12/12 passing).
+- **Task 2.8 — Stakeholder Chat Progressive Disclosure & Readability Polish (Verified & Completed)**:
+  - Updated `ChatScreen.kt` and `RoundtableComponents.kt` with `ChatLayoutDefaults` so behavioural profiles (`StakeholderBehavioralProfileCard`), tablet sidebar collaboration scores (`ChatTabletSidebar`), `Suggested Questions` (`RecommendedDiscoveryProbesSection`), and the `Roundtable` 2×2 conference seat grid (`StakeholderConferenceTableCard`) start collapsed by default and expand on demand.
+  - Simplified 1:1 persona carousel pills (`StakeholderPresenceCard`) and roundtable seats (`TableStakeholderSeat`) to highlight name and voice status while preserving voice previews, `Voice Studio` pitch mixer, TTS playback, speech-to-text mic input, decision pinning, and `BA Mentor` tips/toggle.
+  - Improved message readability (`bodyLarge` bubble text, clearer empty-thread prompt, fixed auto-scroll target index) and enforced accessible `48.dp` minimum touch targets on the chat input bar, mic button, and send button; added `chatLayoutDefaults_collapseSecondaryPanelsByDefault_andEnforceAccessibleInputTargets` in `NavigationAndMissionPhase2Test.kt` (13/13 passing).
+- **Task 2.9 — Requirements UI Polish & Expandable Details (Verified & Completed)**:
+  - Updated `RequirementsAnalysisWorkbench.kt` with `RequirementsUiDefaults` and `RequirementPresentationFormatter` to render concise requirement summaries (`<= 120` chars when collapsed), clear priority badges (`Core Objective`, `Mandatory`, MoSCoW rating, or `UserStory.priority`), and theme-aware status pills (`MaterialTheme.baQuestColors`).
+  - Added collapsed-by-default expandable full details (`AnimatedVisibility`) for both Tab 0 requirement cards (full specification, story points/stage, acceptance criteria, key metrics, stakeholder owner & verification check, and recent status history) and Tab 1 MoSCoW story cards, with `48.dp` minimum touch targets and zero database or requirement-creation changes.
+  - Preserved all Phase 1 approval rules (`BAAnalysisEngine.evaluateProgress`, stakeholder discovery gate before baseline confirmation, `confirm_requirements_baseline_button` gating) and added `requirementPresentationFormatter_buildsConciseSummariesPriorityStatusAndExpandableDetails` in `NavigationAndMissionPhase2Test.kt` (14/14 passing).
+- **Task 2.10 — Adaptive BA Lifecycle Studio UI Focus & Expandable Roadmap/Completed Tasks (Verified & Completed)**:
+  - Refactored `BALifecycleStudioScreen.kt` around a compact `CompactLifecycleFocusHeader` (current project, progress %, XP, current phase, and quick `Next` jump chip) and a structured `ActiveStepWorkspaceCard` presenting **Current Phase & Task**, **Instructions**, **Evidence & Deliverable** (`LifecycleStepEvidenceFormatter` tracking Decision Challenge, Interactive Lab, and BA Reflection readiness), and the **Primary Action** CTA (`Complete Task (+XP)` / `Continue to Next Task`).
+  - Moved the full multi-phase journey ribbon and step chips into `ExpandableLifecycleRoadmapCard` and moved completed steps into `ExpandableCompletedTasksCard` (both collapsed by default via `LifecycleStudioDefaults` with `48.dp` touch targets), preserving all 6 core + Phase 7 domain + Phase 8 enterprise lifecycle steps, all 12 interactive micro-labs, stakeholder/workspace redirects, and XP awards.
+  - Added `lifecycleStudioDefaults_collapseRoadmapAndCompletedTasks_andSummarizeEvidence` in `NavigationAndMissionPhase2Test.kt` (15/15 passing).
+- **Task 2.11 — Kanban Card UI Polish & Actionable Quality Gate Explanations (Verified & Completed)**:
+  - Updated `KanbanScreen.kt` with `KanbanUiDefaults` and `KanbanCardFormatter` so every `KanbanStoryCard` clearly displays **story ID** (`story.code`), **title** (`story.title`), **status** (`story.column.label` pill + gate readiness badge), **priority** (`PriorityBadge`), and **story points** (`story.storyPoints` pts), with reactive remember keys covering `chatsByPersona`, `roundtableMessages`, and `story`.
+  - Added collapsed-by-default expandable inline card details (`AnimatedVisibility`, `48.dp` minimum touch target) surfacing full story description, numbered **full acceptance criteria**, and Phase 1 `BAGovernanceValidator` **actionable quality gate explanations** (`whyBlocked`, `missingArtifact`, `howToImprove`, recommended stakeholder contact, and 1-tap `FilledTonalButton` actions wired to `handleGovernanceAction`), while preserving all delivery workflows (`Backlog -> In Progress -> QA / Review -> Done`, rework, `StoryDetailBottomSheet`, `AddUserStoryDialog`, `StageGateBlockedDialog`, and `BAGovernanceChecklistDialog`).
+  - Enriched `KanbanGovernanceDialogs.kt` (`StageGateBlockedDialog` and `BAGovernanceChecklistDialog`) to surface `whyBlocked`, `missingArtifact`, and `howToImprove` with `48.dp` minimum touch targets, and added `kanbanCardFormatter_displaysMetadataAcceptanceCriteriaAndActionableGateExplanations` in `NavigationAndMissionPhase2Test.kt` (16/16 passing).
+- **Task 2.12 — Phase 2 Navigation & UI/UX Review, Regression Verification & Build Check (Verified & Completed)**:
+  - Audited `BAQuestApp.kt`, `BAQuestNavigationDrawer.kt`, `HomeDashboardScreen.kt`, `WorkspaceScreen.kt`, `ChatScreen.kt`, `KanbanScreen.kt`, `ProfileScreen.kt`, `QuizScreen.kt`, `BALifecycleStudioScreen.kt`, and `strings.xml` across all Phase 2 requirements:
+    - **Header**: Minimal `TopAppBar` with drawer toggle (`open_drawer_button`) on primary tabs, safe back button with `HOME` fallback on secondary routes, route-accurate titles, compact `Lvl` pill only on primary tabs, and unread-badged notifications bell opening `WorkplaceAlertsSheet`.
+    - **Drawer**: `ModalNavigationDrawer` with Profile Overview + active project context pill, 4 collapsible groups, and all 14 verified destinations/actions matching `DrawerNavigationCatalog` and `BAQuestRoutes`, plus Sign Out confirmation.
+    - **Bottom Navigation / Rail**: Locked to 4 primary destinations (`Home`, `Workspace`, `Chat`, `Kanban`); `AI Quiz` and `Profile` remain accessible via drawer (`quiz`, `profile`, `project_history`), and `Meeting Log` (`meeting_log`) remains accessible via `Workspace`, `Chat`, `Kanban`, `Home` alerts, and drawer.
+    - **Screens & Feature Access**: Verified Home, 6-category Workspace, Stakeholder Chat & Roundtable, Kanban Cards & Quality Gates, Requirements Analysis Workbench, BA Lifecycle Studio, Profile, Project History, Badges, Settings, Assistant, and Quiz routes all remain wired with no dead-end routes.
+  - Caught and fixed one remaining stale copy string (`"Back to Projects"` -> `"Back to Home"`) in `BALifecycleStudioScreen.kt` empty-state navigation button.
+- **Previously Implemented Phase 2 Core Items**:
+  - Minimal global TopAppBar + `WorkplaceAlertsSheet` (`BAQuestApp.kt` — `BUG-016`).
+  - Dedicated `BadgesAchievementsScreen.kt`, `SettingsScreen.kt`, and streamlined `KanbanStoryCard` in `KanbanScreen.kt` (`BUG-010`, `BUG-023`).
+
+- **Animated Five-Page Onboarding Experience Redesign (Verified & Completed 2026-12-02)**:
+  - Replaced the single-screen information-heavy welcome page in `AuthScreen.kt` with a 5-page horizontally swipeable `HorizontalPager` onboarding experience (`OnboardingSlideCatalog`) covering **From Zero to Hero**, **Enter Your Virtual Workplace**, **Think Like a Business Analyst**, **Build Skills. Unlock Success.**, and **Your Future Starts Today**.
+  - Built bespoke lightweight Compose `Canvas` and vector illustrations in `OnboardingIllustrations.kt` featuring animated step progression, glowing summit star, virtual dashboard charts & floating project briefs, sequential stakeholder conversation bubbles flowing into structured requirements, animated XP progress & badge reveals, a compact career briefcase & emblem on Slide 5, and the 4-color Google "G" emblem (`GoogleGLogoBadge`).
+  - Added reduced-motion detection (`ANIMATOR_DURATION_SCALE == 0f` static fallback) and lifecycle/visibility-aware animation pausing for off-screen slides.
+  - Implemented 5 animated pagination pill indicators, `Get Started` / `Continue` primary CTAs, accessible `Back` buttons on pages 2–5, `Skip` directly to Slide 5 on pages 1–4, and `BackHandler` support.
+  - Restricted **Continue with Google** (existing `CredentialManager` flow) and **Continue as Guest** (existing `BAQuestDataStore` local mode) strictly to Slide 5 without delaying button interactivity.
+  - Persisted `onboarding_completed` in `BAQuestDataStore` so first-time users see Slides 1–5, returning authenticated or guest users skip straight into the app, returning signed-out users land directly on Slide 5, and signed-in/guest users can **Replay Onboarding Tour** from `SettingsScreen` without affecting XP, projects, or accounts.
+
+---
+
+## Pending Tasks
+- **Phase 2 Closure (Optional)**:
+  - Legacy cleanup: Remove unused legacy `ProjectsScreen.kt` after verifying no references remain and preview is approved.
+- **Phase 3 — Realistic BA Workflows**: Learner-authored custom requirements (`BUG-022`), full requirement detail/edit/version-history UI, AI Mentor vs. Stakeholder separation (`BUG-019`), interactive meeting minutes, project registers, traceability, and change management.
+- **Phase 4 — Learning and Assessment**: 3 learning modes (Guided / Simulation / Assessment), analytical complexity scaling (`BUG-020`), competency rubric profile, Learning Hub, BA Toolkit, BA Glossary, data analysis, and process modelling.
+- **Phase 5 — Virtual Workplace Simulation**: Simulated company inbox/emails, meeting invitations, simulated working day, dynamic unexpected project events, evidence-based consequences.
+- **Phase 6 — Portfolio and Career Development**: Exportable BA portfolio (PDF/CSV/text), enhanced project history, interview practice, personalised learning recommendations.
+- **Phase 7 — Final Quality and Release Readiness**: Security/privacy review, performance/accessibility audit, full regression testing, release sign-off.
+
+---
+
+## Key Files Modified / Added So Far
+- **Phase 1**: `ProjectProgressEngine.kt`, `ProjectStateValidator.kt`, `BAAnalysisModels.kt`, `BAGovernanceValidator.kt`, `FirestoreUserRepository.kt`, `GeminiRepository.kt`, `ProjectSummaryGenerator.kt`, `BAQuestViewModel.kt`, `RequirementsAnalysisWorkbench.kt`, `MilestoneProgressDashboardCard.kt`, `SharedComponents.kt`, `KanbanScreen.kt`, `ProfileScreen.kt`, `CoreFoundationPhase1Test.kt`, `BAAnalysisEngineTest.kt`, `MilestoneProgressCalculatorTest.kt`.
+- **Phase 2 (Task 2.1)**: `Color.kt`, `Type.kt`, `DesignTokens.kt`, `Theme.kt`, `ThemeDesignSystemPhase2Test.kt`.
+- **Phase 2 (Task 2.3)**: `BAQuestNavigationDrawer.kt`, `BAQuestApp.kt`, `ProfileScreen.kt`, `strings.xml`, `NavigationAndMissionPhase2Test.kt`.
+- **Phase 2 (Task 2.4)**: `BAQuestApp.kt`, `SharedComponents.kt`, `ProfileScreen.kt`, `StakeholderPhaseStateMachine.kt`, `NavigationAndMissionPhase2Test.kt`.
+- **Phase 2 (Task 2.5)**: `CurrentMissionResolver.kt`, `HomeDashboardScreen.kt`, `BAQuestApp.kt`, `NavigationAndMissionPhase2Test.kt`.
+- **Phase 2 (Task 2.6)**: `HomeDashboardScreen.kt`, `BAQuestApp.kt`, `NavigationAndMissionPhase2Test.kt`.
+- **Phase 2 (Task 2.7)**: `WorkspaceScreen.kt`, `NavigationAndMissionPhase2Test.kt`.
+- **Phase 2 (Task 2.8)**: `ChatScreen.kt`, `RoundtableComponents.kt`, `NavigationAndMissionPhase2Test.kt`.
+- **Phase 2 (Task 2.9)**: `RequirementsAnalysisWorkbench.kt`, `NavigationAndMissionPhase2Test.kt`.
+- **Phase 2 (Task 2.10)**: `BALifecycleStudioScreen.kt`, `NavigationAndMissionPhase2Test.kt`.
+- **Phase 2 (Task 2.11)**: `KanbanScreen.kt`, `KanbanGovernanceDialogs.kt`, `NavigationAndMissionPhase2Test.kt`.
+- **Phase 2 (Task 2.12)**: `BALifecycleStudioScreen.kt`, `BA_QUEST_DEV_STATUS.md`.
+- **Phase 2 (Earlier Core)**: `BadgesAchievementsScreen.kt`, `SettingsScreen.kt`, `KanbanScreen.kt`.
+- **Onboarding Redesign (2026-12-02)**: `OnboardingIllustrations.kt` (new), `AuthScreen.kt`, `BAQuestDataStore.kt`, `MainActivity.kt`, `SettingsScreen.kt`, `BAQuestApp.kt`, `strings.xml`, `OnboardingRedesignTest.kt` (new).
+- **Checkpoint**: `BA_QUEST_DEV_STATUS.md`.
+
+---
+
+## Verification Record
+- **Last Successful Build**: `compile_applet` — **PASSED** (`Build succeeded - the applet is compiled`, verified 2026-12-02 after Onboarding Redesign).
+- **Last Executed Regression Tests**: Executed via `gradle :app:testDebugUnitTest --tests ...` (2026-12-02) — **27 / 27 PASSED** (`BUILD SUCCESSFUL`):
+  - `OnboardingRedesignTest` (2/2 passed)
+  - `NavigationAndMissionPhase2Test` (16/16 passed)
+  - `ThemeDesignSystemPhase2Test` (4/4 passed)
+  - `CoreFoundationPhase1Test` (5/5 passed)
+- **Not Executed / Environment-Blocked Tests**:
+  - `ExampleRobolectricTest` and `androidTest/ExampleInstrumentedTest.kt` / live device Compose UI tests (swipe gestures, pager animations, Credential Manager Google Sign-In sheet, light/dark mode & small-screen visual layout, reduced-motion toggle): cannot execute in this container because no ADB or Android emulator is available.
+
+---
+
+## Known Limitations & Technical Risks
+- **Firestore Schema Cap**: `firestore.rules` currently enforces `data.analysisWorkspace.size() <= 12`, and `FirestoreUserRepository` writes exactly 12 keys. Any Phase 3+ feature adding new fields to `analysisWorkspace` will require explicit approval to update and redeploy `firestore.rules` (plus rules tests).
+- **Legacy Unused File**: `app/src/main/java/com/example/ui/screens/ProjectsScreen.kt` remains on disk unused after migrating to `HomeDashboardScreen.kt` and `WorkspaceScreen.kt`.
+- **No Live Emulator / Device Verification**: Swipe physics, interactive Credential Manager Google Sign-In flow, light/dark theme contrast on physical screens, and reduced-motion behavior must be visually verified on the streaming emulator or a physical Android device.
+
+---
+
+## Recommended Next Task
+- **Phase 3, Task 3.1**: Begin Phase 3 (Realistic BA Workflows) upon explicit user request (e.g., learner-authored custom requirements and requirement editing/version-history UI), or perform optional Phase 2 cleanup (removing unused `ProjectsScreen.kt`) if requested first.

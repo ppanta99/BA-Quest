@@ -1,0 +1,792 @@
+package com.example.ui.screens
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Business
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.model.BAProject
+import com.example.data.model.CurrentMission
+import com.example.data.model.CurrentMissionResolver
+import com.example.data.model.ProjectProgressEngine
+import com.example.data.model.QuizAttempt
+import com.example.ui.components.ErrorBanner
+import com.example.ui.components.horizontalScreenPadding
+import com.example.ui.components.widthClassFor
+import com.example.ui.theme.BAQuestRadii
+import com.example.ui.theme.BAQuestSpacing
+import com.example.ui.theme.BAQuestTouchTargets
+import com.example.viewmodel.BAQuestUiState
+
+private val HOME_DOMAIN_OPTIONS = listOf("Any", "Logistics", "Fintech", "HealthTech", "E-Commerce", "SaaS", "EdTech")
+
+/**
+ * Simplified, high-signal Home Dashboard (Phase 2, Task 2.6):
+ * 1. Compact Greeting
+ * 2. Compact Active Project Card (single unified Overall Progress bar + Switch action + tap for Workspace)
+ * 3. Current Mission Card (phase, concise next step, deliverable, and primary Continue Mission CTA)
+ * 4. Secondary Start New Project Action
+ * Workplace alerts remain accessible from the global TopAppBar Alerts button without duplicating an inline inbox feed.
+ */
+@Composable
+fun HomeDashboardScreen(
+    uiState: BAQuestUiState,
+    onSelectDomain: (String) -> Unit,
+    onGenerateProject: () -> Unit,
+    onSelectProject: (String) -> Unit,
+    onDismissError: () -> Unit,
+    onOpenWorkspace: () -> Unit,
+    onExecuteMission: (CurrentMission) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var showNewProjectDialog by remember { mutableStateOf(false) }
+    var showProjectSwitcherDialog by remember { mutableStateOf(false) }
+
+    val activeProject = uiState.activeProject
+    val currentMission = remember(activeProject, uiState.quizAttempts) {
+        CurrentMissionResolver.resolveMission(activeProject, uiState.quizAttempts)
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
+    ) {
+        val widthClass = widthClassFor(maxWidth)
+        val hPadding = horizontalScreenPadding(widthClass)
+
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 760.dp)
+                    .testTag("home_dashboard_list"),
+                contentPadding = PaddingValues(
+                    horizontal = hPadding,
+                    vertical = BAQuestSpacing.md
+                ),
+                verticalArrangement = Arrangement.spacedBy(BAQuestSpacing.md)
+            ) {
+                if (uiState.errorMessage != null) {
+                    item(key = "home_error") {
+                        ErrorBanner(
+                            message = uiState.errorMessage,
+                            onDismiss = onDismissError
+                        )
+                    }
+                }
+
+                // Section 1 — Compact Welcome
+                item(key = "home_welcome") {
+                    val firstName = uiState.userDisplayName.trim().substringBefore(" ")
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = if (firstName.isNotBlank()) {
+                                "Welcome back, $firstName"
+                            } else {
+                                stringResource(R.string.home_welcome_title)
+                            },
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (activeProject == null) {
+                            Text(
+                                text = stringResource(R.string.home_welcome_subtitle),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                if (activeProject == null) {
+                    // Clean Empty State (Section 38)
+                    item(key = "home_empty_state") {
+                        HomeEmptyStateCard(
+                            isGenerating = uiState.isGeneratingProject,
+                            selectedDomain = uiState.selectedDomainHint,
+                            onSelectDomain = onSelectDomain,
+                            onGenerateProject = onGenerateProject
+                        )
+                    }
+                } else {
+                    // Section 2 — Compact Active Project (ONE unified progress indicator)
+                    item(key = "home_active_project_${activeProject.id}") {
+                        HomeActiveProjectCard(
+                            project = activeProject,
+                            quizAttempts = uiState.quizAttempts,
+                            totalXp = uiState.totalXp,
+                            baRoleTitle = uiState.currentRank.title,
+                            totalProjectsCount = uiState.projects.size,
+                            onOpenWorkspace = onOpenWorkspace,
+                            onOpenProjectSwitcher = { showProjectSwitcherDialog = true }
+                        )
+                    }
+
+                    // Section 3 — Current Mission (Primary Focus + Continue Mission CTA)
+                    item(key = "home_current_mission_${activeProject.id}") {
+                        HomeCurrentMissionCard(
+                            mission = currentMission,
+                            onContinueMission = { onExecuteMission(currentMission) }
+                        )
+                    }
+
+                    // Section 4 — Accessible Secondary Project Creation
+                    item(key = "home_project_management") {
+                        HomeSecondaryProjectManagement(
+                            difficultyLabel = uiState.currentRank.currentDifficulty.label,
+                            isGenerating = uiState.isGeneratingProject,
+                            onRequestNewProject = { showNewProjectDialog = true }
+                        )
+                    }
+                }
+
+                item { Spacer(modifier = Modifier.height(BAQuestSpacing.sm)) }
+            }
+        }
+    }
+
+    if (showNewProjectDialog) {
+        StartNewProjectDialog(
+            difficultyLabel = uiState.currentRank.currentDifficulty.label,
+            selectedDomain = uiState.selectedDomainHint,
+            isGenerating = uiState.isGeneratingProject,
+            onSelectDomain = onSelectDomain,
+            onDismiss = { showNewProjectDialog = false },
+            onConfirmGenerate = {
+                showNewProjectDialog = false
+                onGenerateProject()
+            }
+        )
+    }
+
+    if (showProjectSwitcherDialog && uiState.projects.size > 1) {
+        ProjectSwitcherDialog(
+            projects = uiState.projects,
+            quizAttempts = uiState.quizAttempts,
+            activeProjectId = activeProject?.id,
+            onSelectProject = { id ->
+                showProjectSwitcherDialog = false
+                onSelectProject(id)
+            },
+            onDismiss = { showProjectSwitcherDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun HomeActiveProjectCard(
+    project: BAProject,
+    quizAttempts: List<QuizAttempt>,
+    totalXp: Int,
+    baRoleTitle: String,
+    totalProjectsCount: Int,
+    onOpenWorkspace: () -> Unit,
+    onOpenProjectSwitcher: () -> Unit
+) {
+    val unified = remember(project, quizAttempts, totalXp) {
+        ProjectProgressEngine.evaluate(
+            project = project,
+            quizAttempts = quizAttempts,
+            personalXp = totalXp
+        )
+    }
+    val animatedProgress by animateFloatAsState(
+        targetValue = unified.overallProjectCompletionFraction,
+        animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+        label = "home_active_project_progress"
+    )
+
+    Card(
+        shape = RoundedCornerShape(BAQuestRadii.card),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(BAQuestRadii.card))
+            .clickable(onClick = onOpenWorkspace)
+            .testTag("home_active_project_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(BAQuestSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Business,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "ACTIVE PROJECT",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                if (totalProjectsCount > 1) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable(onClick = onOpenProjectSwitcher)
+                            .testTag("home_switch_project_button")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SwapHoriz,
+                                contentDescription = "Switch project",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Switch ($totalProjectsCount)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(BAQuestSpacing.sm)
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = project.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${project.companyName} · ${project.domain} · $baRoleTitle",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = "Open project workspace",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            // Single Unified Overall Project Progress Bar
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Overall Project Progress",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "${unified.overallProjectCompletionPercent}%",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = { animatedProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(7.dp)
+                        .clip(RoundedCornerShape(999.dp)),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    strokeCap = StrokeCap.Round
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeCurrentMissionCard(
+    mission: CurrentMission,
+    onContinueMission: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(BAQuestRadii.card),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_current_mission_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(BAQuestSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Flag,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "CURRENT MISSION",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Schedule,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = mission.estimatedEffort,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = mission.phaseLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = mission.title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = mission.requiredAction,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(BAQuestRadii.button),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Deliverable: ${mission.expectedDeliverable}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                )
+            }
+
+            // Dominant Primary Action Button
+            Button(
+                onClick = onContinueMission,
+                shape = RoundedCornerShape(BAQuestRadii.button),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = BAQuestTouchTargets.MinTarget)
+                    .testTag("home_continue_mission_button")
+            ) {
+                Text(
+                    text = mission.ctaLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.width(BAQuestSpacing.sm))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeSecondaryProjectManagement(
+    difficultyLabel: String,
+    isGenerating: Boolean,
+    onRequestNewProject: () -> Unit
+) {
+    OutlinedButton(
+        onClick = onRequestNewProject,
+        enabled = !isGenerating,
+        shape = RoundedCornerShape(BAQuestRadii.button),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = BAQuestTouchTargets.MinTarget)
+            .testTag("home_start_new_project_button")
+    ) {
+        if (isGenerating) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                strokeWidth = 2.dp
+            )
+            Spacer(modifier = Modifier.width(BAQuestSpacing.sm))
+            Text("Preparing your simulated company and project scenario...")
+        } else {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(BAQuestSpacing.sm))
+            Text("Start New $difficultyLabel Project")
+        }
+    }
+}
+
+@Composable
+private fun HomeEmptyStateCard(
+    isGenerating: Boolean,
+    selectedDomain: String,
+    onSelectDomain: (String) -> Unit,
+    onGenerateProject: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(BAQuestRadii.card),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_empty_onboarding_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(BAQuestSpacing.md)
+        ) {
+            Text(
+                text = stringResource(R.string.empty_projects_title),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "Choose an industry (or let BA Quest pick one) to join your first simulated company, interview stakeholders, analyse requirements, and guide delivery.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(BAQuestSpacing.sm)) {
+                items(HOME_DOMAIN_OPTIONS) { domain ->
+                    val selected = domain == selectedDomain
+                    val displayLabel = if (domain == "Any") "Any Industry" else domain
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable { onSelectDomain(domain) }
+                            .testTag("home_domain_chip_${domain.lowercase()}")
+                    ) {
+                        Text(
+                            text = displayLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+
+            Button(
+                onClick = onGenerateProject,
+                enabled = !isGenerating,
+                shape = RoundedCornerShape(BAQuestRadii.button),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = BAQuestTouchTargets.MinTarget)
+                    .testTag("empty_state_new_project_button")
+            ) {
+                if (isGenerating) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                    Spacer(modifier = Modifier.width(BAQuestSpacing.sm))
+                    Text("Preparing your simulated company...")
+                } else {
+                    Icon(imageVector = Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(BAQuestSpacing.sm))
+                    Text("Start Your First Project")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StartNewProjectDialog(
+    difficultyLabel: String,
+    selectedDomain: String,
+    isGenerating: Boolean,
+    onSelectDomain: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirmGenerate: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Start New $difficultyLabel Project") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Your current project stays saved and you can switch back at any time. Pick an industry focus or leave it on Any:",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(BAQuestSpacing.sm)) {
+                    items(HOME_DOMAIN_OPTIONS) { domain ->
+                        val selected = domain == selectedDomain
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable { onSelectDomain(domain) }
+                        ) {
+                            Text(
+                                text = if (domain == "Any") "Any" else domain,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirmGenerate,
+                enabled = !isGenerating,
+                modifier = Modifier.testTag("dialog_confirm_new_project_button")
+            ) {
+                Text("Generate Project")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+private fun ProjectSwitcherDialog(
+    projects: List<BAProject>,
+    quizAttempts: List<QuizAttempt>,
+    activeProjectId: String?,
+    onSelectProject: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Switch Active Project") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(BAQuestSpacing.sm)) {
+                projects.forEach { project ->
+                    val isActive = project.id == activeProjectId
+                    val unified = remember(project, quizAttempts) {
+                        ProjectProgressEngine.evaluate(project = project, quizAttempts = quizAttempts)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(BAQuestRadii.button),
+                        color = if (isActive) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        },
+                        border = BorderStroke(
+                            width = if (isActive) 1.dp else 0.5.dp,
+                            color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(BAQuestRadii.button))
+                            .clickable { onSelectProject(project.id) }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = project.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${project.companyName} · ${project.domain} · ${unified.overallProjectCompletionPercent}% Overall",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (isActive) {
+                                Icon(
+                                    imageVector = Icons.Rounded.TaskAlt,
+                                    contentDescription = "Active",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Done")
+            }
+        }
+    )
+}

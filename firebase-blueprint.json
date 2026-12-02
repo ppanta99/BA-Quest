@@ -1,0 +1,258 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Personal Business Analyst profile synced with Google Sign-In. Owns BA Level (1-100), Total XP, Level Badges (10-100), Passed BA Quest status, active project pointer, and workspace preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from Google Sign-In."
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional user email from Google Sign-In (owner-only PII)."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional profile avatar URL from Google Sign-In."
+        },
+        "totalXp": {
+          "type": "integer",
+          "description": "Cumulative user XP across all projects and quizzes; drives BA Level (1-100) and generated project complexity."
+        },
+        "unlockedMilestoneLevels": {
+          "type": "array",
+          "description": "Sorted list of unlocked 10-level badge tiers (10, 20, ..., 100) belonging strictly to the user profile."
+        },
+        "questPassed": {
+          "type": "boolean",
+          "description": "True once the user reaches Level 100 and passes the BA Quest."
+        },
+        "activeProjectId": {
+          "type": "string",
+          "description": "Optional ID of the currently selected project in the user's workspace."
+        },
+        "mentorModeEnabled": {
+          "type": "boolean",
+          "description": "Whether Senior BA Mentor hints are shown during stakeholder chats."
+        },
+        "autoSpeakEnabled": {
+          "type": "boolean",
+          "description": "Whether stakeholder voice synthesis plays automatically."
+        },
+        "themePreference": {
+          "type": "string",
+          "enum": ["SYSTEM", "DARK", "LIGHT"],
+          "description": "User UI theme preference."
+        },
+        "personaVoicePitchOverrides": {
+          "type": "object",
+          "description": "Optional map of StakeholderPersona name to custom TTS pitch float."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp (FieldValue.serverTimestamp()) recorded on profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) updated on profile mutations."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "totalXp",
+        "unlockedMilestoneLevels",
+        "questPassed",
+        "mentorModeEnabled",
+        "autoSpeakEnabled",
+        "themePreference",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProject": {
+      "title": "UserProject",
+      "description": "A single BA simulation project in the user's personal project history. Tracks project brief, requirements confirmation & BA analysis, stakeholder chats, roundtable transcript, user stories, and project progress milestones (never level badges).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID matching the parent user document."
+        },
+        "title": {
+          "type": "string",
+          "description": "Project simulation title."
+        },
+        "companyName": {
+          "type": "string",
+          "description": "Simulated client company name."
+        },
+        "domain": {
+          "type": "string",
+          "description": "Industry domain (Logistics, Fintech, HealthTech, E-Commerce, SaaS, EdTech)."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Executive project brief summary."
+        },
+        "businessGoal": {
+          "type": "string",
+          "description": "Primary business objective for the project."
+        },
+        "constraints": {
+          "type": "array",
+          "description": "List of architecture, budget, and compliance constraints."
+        },
+        "keyMetrics": {
+          "type": "array",
+          "description": "List of measurable success acceptance criteria / KPIs."
+        },
+        "difficultyTier": {
+          "type": "integer",
+          "description": "Complexity tier (1=Starter .. 5=Capstone) unlocked by the user's profile level at generation time."
+        },
+        "difficultyLabel": {
+          "type": "string",
+          "description": "Human-readable complexity tier label."
+        },
+        "userStories": {
+          "type": "array",
+          "description": "Native list of UserStory maps for the Kanban board and project progress milestones."
+        },
+        "chatsByPersona": {
+          "type": "object",
+          "description": "Native map of StakeholderPersona key to list of 1:1 interview message maps."
+        },
+        "roundtableMessages": {
+          "type": "array",
+          "description": "Native list of multi-stakeholder roundtable message maps."
+        },
+        "stakeholderInsights": {
+          "type": "object",
+          "description": "Native map of StakeholderPersona key to list of contextual scenario insights."
+        },
+        "bundledQuiz": {
+          "type": "array",
+          "description": "Native list of scenario quiz question maps bundled with this project."
+        },
+        "analysisWorkspace": {
+          "type": "object",
+          "description": "Native map holding requirements confirmation statuses, MoSCoW story ratings, root-cause note, risk/assumption note, and baseline lock status."
+        },
+        "createdAtMillis": {
+          "type": "integer",
+          "description": "Client creation epoch milliseconds for ordering and display."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp (FieldValue.serverTimestamp()) recorded on project creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) updated on project edits."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "companyName",
+        "domain",
+        "summary",
+        "businessGoal",
+        "constraints",
+        "keyMetrics",
+        "difficultyTier",
+        "difficultyLabel",
+        "userStories",
+        "chatsByPersona",
+        "roundtableMessages",
+        "stakeholderInsights",
+        "bundledQuiz",
+        "analysisWorkspace",
+        "createdAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Immutable record of a completed scenario quiz attempt for a user's project.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "ID of the project associated with this quiz attempt."
+        },
+        "projectTitle": {
+          "type": "string",
+          "description": "Title of the project at quiz completion."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Number of correct answers."
+        },
+        "totalQuestions": {
+          "type": "integer",
+          "description": "Total questions in the quiz."
+        },
+        "xpEarned": {
+          "type": "integer",
+          "description": "XP earned from this quiz attempt."
+        },
+        "completedAtMillis": {
+          "type": "integer",
+          "description": "Epoch milliseconds when the quiz finished."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "projectId",
+        "projectTitle",
+        "score",
+        "totalQuestions",
+        "xpEarned",
+        "completedAtMillis",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Personal BA user profile document storing identity, XP, Level 1-100 badges, questPassed flag, and workspace settings."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": {
+        "$ref": "#/entities/UserProject"
+      },
+      "description": "User's personal history of BA simulation projects with project-level progress milestones, requirements analysis, interviews, and Kanban stories."
+    },
+    "/users/{userId}/quizAttempts/{attemptId}": {
+      "schema": {
+        "$ref": "#/entities/QuizAttempt"
+      },
+      "description": "User's personal history of completed BA scenario quiz attempts."
+    }
+  }
+}
