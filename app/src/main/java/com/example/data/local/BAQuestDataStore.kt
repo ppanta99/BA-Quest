@@ -31,6 +31,7 @@ class BAQuestDataStore(
     private val stateKey = stringPreferencesKey("ba_quest_state_json")
     private val guestModeKey = booleanPreferencesKey("guest_mode_enabled")
     private val onboardingCompletedKey = booleanPreferencesKey("onboarding_completed")
+    private val firstMissionChoiceSeenKey = booleanPreferencesKey("first_mission_choice_seen")
     private val adapter = moshi.adapter(BAQuestStorageState::class.java)
 
     val guestModeFlow: Flow<Boolean> = context.baQuestDataStore.data
@@ -54,6 +55,17 @@ class BAQuestDataStore(
             }
         }
         .map { prefs -> prefs[onboardingCompletedKey] == true }
+
+    val firstMissionChoiceSeenFlow: Flow<Boolean> = context.baQuestDataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                Log.e(TAG, "Error reading DataStore first mission choice preference", exception)
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+        .map { prefs -> prefs[firstMissionChoiceSeenKey] == true }
 
     val stateFlow: Flow<BAQuestStorageState> = context.baQuestDataStore.data
         .catch { exception ->
@@ -90,6 +102,12 @@ class BAQuestDataStore(
         }
     }
 
+    suspend fun setFirstMissionChoiceSeen(seen: Boolean) {
+        context.baQuestDataStore.edit { prefs ->
+            prefs[firstMissionChoiceSeenKey] = seen
+        }
+    }
+
     suspend fun saveState(state: BAQuestStorageState) {
         val json = adapter.toJson(state)
         context.baQuestDataStore.edit { prefs ->
@@ -111,4 +129,13 @@ class BAQuestDataStore(
             prefs[stateKey] = adapter.toJson(updated)
         }
     }
+
+    val guidedCasesDir: java.io.File
+        get() = java.io.File(context.filesDir, "guided_cases")
+
+    val generatedScenariosDir: java.io.File
+        get() = java.io.File(context.filesDir, "generated_scenarios")
+
+    fun loadTravelCaseAsset(): com.example.data.model.TravelCaseLoadResult =
+        TravelCaseAssetLoader.loadFromContext(context)
 }

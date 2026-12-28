@@ -102,7 +102,7 @@ object CurrentMissionResolver {
                 ctaLabel = "Continue Mission",
                 destination = MissionDestination.STAKEHOLDER_CHAT,
                 targetPersona = StakeholderPersona.BUSINESS_STAKEHOLDER,
-                prefillQuestion = "${StakeholderPersona.BUSINESS_STAKEHOLDER.personName}, what is the biggest pain point behind \"${project.title}\", and how will we measure success?"
+                prefillQuestion = null
             )
         }
 
@@ -254,8 +254,8 @@ object CurrentMissionResolver {
         // Stage 8: Full Mastery Achieved — Ready for Next Adaptive Scenario
         return CurrentMission(
             title = "Start Your Next BA Simulation",
-            phaseLabel = "Project Mastered · Ready for Next Challenge",
-            businessContext = "You achieved ${unified.overallProjectCompletionPercent}% completion and $bestQuizPercent% quiz mastery on ${project.title} at ${project.companyName}.",
+            phaseLabel = "Simulation & Quiz Complete · Ready for Next Scenario",
+            businessContext = "You achieved ${unified.overallProjectCompletionPercent}% completion and $bestQuizPercent% quiz score on ${project.title} at ${project.companyName}.",
             requiredAction = "Generate a fresh scenario to apply your skills in a new industry domain or higher complexity tier.",
             expectedDeliverable = "New simulated company brief & backlog.",
             estimatedEffort = "1 min",
@@ -311,11 +311,8 @@ object CurrentMissionResolver {
 
         // 2. Requirements baseline or pinned decision update (driven from UnifiedProjectProgress)
         if (!unified.requirementsBaselineApproved) {
-            val msg = if (unified.stakeholdersConsultedCount == 0) {
-                "Requirements baseline is awaiting stakeholder discovery (${unified.requirementsReviewedCount}/${unified.requirementsTotalCount} reviewed)."
-            } else {
-                "Discovery started—${unified.requirementsReviewedCount}/${unified.requirementsTotalCount} requirements reviewed. Ready to complete baseline analysis."
-            }
+            val analysisSnapshot = BAAnalysisEngine.evaluateProgress(project)
+            val msg = BAAnalysisEngine.baselineStatusSummary(analysisSnapshot)
             items += WorkplaceInboxPreviewItem(
                 id = "inbox_req_${project.id}",
                 sender = "Requirements Register",

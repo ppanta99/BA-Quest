@@ -27,10 +27,12 @@ import com.example.data.local.ProjectScenarioEngine
 import com.example.data.model.ThemePreference
 import com.example.data.remote.FirestoreUserRepository
 import com.example.data.remote.GeminiRepository
+import com.example.data.remote.OneShotDebugGate
 import com.example.ui.BAQuestApp
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.OnboardingSlideCatalog
 import com.example.ui.theme.BAQuestTheme
+import com.example.ui.util.configureAppCheck
 import com.example.viewmodel.BAQuestViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -47,6 +49,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
+        OneShotDebugGate.syncFromStorage(this, intent)
         enableEdgeToEdge()
 
         setContent {

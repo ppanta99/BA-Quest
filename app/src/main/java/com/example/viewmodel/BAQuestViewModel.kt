@@ -16,11 +16,19 @@ import com.example.data.model.BAProject
 import com.example.data.model.BARank
 import com.example.data.model.ChatMessage
 import com.example.data.model.ChatRoomMode
+import com.example.data.model.DiscoveryFeedbackState
+import com.example.data.model.FirstTimeDiscoveryPolicy
+import com.example.data.model.FunnelLabKeys
+import com.example.data.model.FunnelTimingAnswer
+import com.example.data.model.FunnelValidationResult
+import com.example.data.model.GuidedDiscoveryStage
 import com.example.data.model.KanbanColumn
+import com.example.data.model.LifecycleCompletionFeedback
 import com.example.data.model.MessageSender
 import com.example.data.model.MilestoneBadge
 import com.example.data.model.MilestoneProgression
 import com.example.data.model.MoSCoWPriority
+import com.example.data.model.ProjectDifficulty
 import com.example.data.model.ProjectStateValidator
 import com.example.data.model.ProjectXpLedger
 import com.example.data.model.QuizAttempt
@@ -30,11 +38,13 @@ import com.example.data.model.StakeholderPersona
 import com.example.data.model.StoryPriority
 import com.example.data.model.ThemePreference
 import com.example.data.model.UserStory
+import com.example.data.remote.AiMentorUnavailableException
 import com.example.data.remote.FirestoreUserRepository
 import com.example.data.remote.GeminiRepository
-import com.example.data.remote.MissingApiKeyException
 import com.example.ui.voice.MAX_CONTRAST_VOICE_PITCHES
 import com.example.ui.voice.clampVoicePitch
+import com.google.firebase.ai.type.QuotaExceededException
+import com.google.firebase.ai.type.ServerException
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -50,7 +60,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import retrofit2.HttpException
 import java.io.IOException
 import java.util.UUID
 
@@ -107,6 +116,13 @@ data class BAQuestUiState(
     val analysisWorkbenchInitialTab: Int = 0,
     val showConfusionHelper: Boolean = false,
     val pendingChatDraft: String? = null,
+    val isInitialDataLoaded: Boolean = false,
+    val firstMissionChoiceSeenLoaded: Boolean = false,
+    val firstMissionChoiceSeen: Boolean = false,
+    val isGuidedDiscoveryActive: Boolean = false,
+    val guidedDiscoveryStage: GuidedDiscoveryStage = GuidedDiscoveryStage.BRIEF,
+    val guidedDiscoveryFeedbackState: DiscoveryFeedbackState = DiscoveryFeedbackState.Idle,
+    val lifecycleCompletionFeedback: LifecycleCompletionFeedback? = null,
     val errorMessage: String? = null,
     val toastMessage: String? = null
 ) {
@@ -148,6 +164,33 @@ class BAQuestViewModel(
     private val isGuestMode: Boolean = false
 ) : ViewModel() {
 
+    private val travelUserKey: String = if (isGuestMode || currentUserId.isBlank()) "guest" else currentUserId
+
+    val travelCaseController: GuidedTravelCaseController = GuidedTravelCaseController(
+        storage = com.example.data.local.GuidedTravelCaseStorage(dataStore.guidedCasesDir),
+        caseLoader = dataStore::loadTravelCaseAsset,
+        initialUserKey = travelUserKey,
+        onAwardXp = { deltaXp -> awardUserProfileXp(deltaXp) }
+    )
+
+    val scenarioGenerationStore: com.example.data.local.ScenarioGenerationStore =
+        com.example.data.local.ScenarioGenerationStore(dataStore.generatedScenariosDir)
+
+    // Live AI scenario generation remains disabled by default until approved for a live device test.
+    val oneShotScenarioProvider: com.example.data.remote.FirebaseAiOneShotScenarioProvider =
+        com.example.data.remote.FirebaseAiOneShotScenarioProvider(liveGenerationEnabled = false)
+
+    val oneShotScenarioGenerator: com.example.data.remote.OneShotScenarioGenerator =
+        com.example.data.remote.OneShotScenarioGenerator(
+            store = scenarioGenerationStore,
+            provider = oneShotScenarioProvider
+        )
+
+    val reusableScenarioController: ReusableScenarioController =
+        ReusableScenarioController(store = scenarioGenerationStore)
+
+    val scenarioOwnerUserKey: String get() = travelUserKey
+
     private val _uiState = MutableStateFlow(
         BAQuestUiState(
             currentUserId = currentUserId,
@@ -174,6 +217,9 @@ class BAQuestViewModel(
 
     private val listenerJobs = mutableListOf<Job>()
     private var profileReady = false
+    private var initialProfileLoaded = false
+    private var initialProjectsLoaded = false
+    private var initialQuizzesLoaded = false
 
     init {
         // Observe local optional Assistant chat messages
@@ -185,12 +231,26 @@ class BAQuestViewModel(
             }
         }
 
+        // Observe local-only first-time mission choice preference (no Firestore schema change)
+        viewModelScope.launch {
+            dataStore.firstMissionChoiceSeenFlow.collect { seen ->
+                _uiState.update { current ->
+                    current.copy(
+                        firstMissionChoiceSeen = seen,
+                        firstMissionChoiceSeenLoaded = true
+                    )
+                }
+            }
+        }
+
         // In Guest Mode, load and persist all BA Quest progress strictly on-device via BAQuestDataStore.
         // Otherwise, bootstrap personal cloud profile and attach authenticated Firestore snapshot listeners.
         if (isGuestMode) {
             loadGuestStateFromDataStore()
         } else if (currentUserId.isNotBlank()) {
             bootstrapAndObserveUserCloud(initialDisplayName, initialEmail, initialPhotoUrl)
+        } else {
+            _uiState.update { it.copy(isInitialDataLoaded = true) }
         }
     }
 
@@ -235,7 +295,8 @@ class BAQuestViewModel(
                     currentPhaseProbes = stakeholderStateMachine.recommendedProbesFor(phase, persona),
                     currentRoundtableGoal = stakeholderStateMachine.roundtableGoalFor(phase),
                     currentRoundtableProbes = stakeholderStateMachine.roundtableProbesFor(phase),
-                    stakeholderProfiles = stakeholderStateMachine.profilesForProject(resolvedProject)
+                    stakeholderProfiles = stakeholderStateMachine.profilesForProject(resolvedProject),
+                    isInitialDataLoaded = true
                 )
             }
         }
@@ -284,10 +345,15 @@ class BAQuestViewModel(
                     val rootError = firestoreError ?: error
                     Log.w(TAG, "Error observing user profile", rootError)
                     _uiState.update {
-                        it.copy(errorMessage = rootError.localizedMessage ?: "Failed to sync profile.")
+                        it.copy(
+                            isInitialDataLoaded = true,
+                            errorMessage = rootError.localizedMessage ?: "Failed to sync profile."
+                        )
                     }
                 }
                 .collect { profile ->
+                    initialProfileLoaded = true
+                    val allInitialLoaded = initialProfileLoaded && initialProjectsLoaded && initialQuizzesLoaded
                     if (profile != null) {
                         val xp = profile.totalXp.toInt().coerceAtLeast(0)
                         val unlocked = profile.toUnlockedLevelInts()
@@ -299,6 +365,7 @@ class BAQuestViewModel(
                                 ?: current.projects.firstOrNull()?.id
                             current.copy(
                                 isCloudSynced = true,
+                                isInitialDataLoaded = current.isInitialDataLoaded || allInitialLoaded,
                                 userDisplayName = profile.displayName.ifBlank { current.userDisplayName },
                                 userEmail = profile.email ?: current.userEmail,
                                 userPhotoUrl = profile.photoUrl ?: current.userPhotoUrl,
@@ -312,6 +379,8 @@ class BAQuestViewModel(
                                 personaVoicePitchOverrides = profile.toPitchOverrideFloats()
                             )
                         }
+                    } else if (allInitialLoaded) {
+                        _uiState.update { it.copy(isInitialDataLoaded = true) }
                     }
                 }
         }
@@ -326,10 +395,15 @@ class BAQuestViewModel(
                     val rootError = firestoreError ?: error
                     Log.w(TAG, "Error observing user projects", rootError)
                     _uiState.update {
-                        it.copy(errorMessage = rootError.localizedMessage ?: "Failed to sync project history.")
+                        it.copy(
+                            isInitialDataLoaded = true,
+                            errorMessage = rootError.localizedMessage ?: "Failed to sync project history."
+                        )
                     }
                 }
                 .collect { cloudProjects ->
+                    initialProjectsLoaded = true
+                    val allInitialLoaded = initialProfileLoaded && initialProjectsLoaded && initialQuizzesLoaded
                     _uiState.update { current ->
                         val resolvedActiveId = current.activeProjectId
                             ?.takeIf { id -> cloudProjects.any { it.id == id } }
@@ -340,6 +414,7 @@ class BAQuestViewModel(
                         val persona = current.selectedPersona
                         current.copy(
                             isCloudSynced = true,
+                            isInitialDataLoaded = current.isInitialDataLoaded || allInitialLoaded,
                             projects = cloudProjects,
                             activeProjectId = resolvedActiveId,
                             currentProjectPhase = phase,
@@ -362,9 +437,20 @@ class BAQuestViewModel(
                     if (firestoreError == null && error is CancellationException) throw error
                     val rootError = firestoreError ?: error
                     Log.w(TAG, "Error observing quiz attempts", rootError)
+                    initialQuizzesLoaded = true
+                    if (initialProfileLoaded && initialProjectsLoaded) {
+                        _uiState.update { it.copy(isInitialDataLoaded = true) }
+                    }
                 }
                 .collect { attempts ->
-                    _uiState.update { it.copy(quizAttempts = attempts) }
+                    initialQuizzesLoaded = true
+                    val allInitialLoaded = initialProfileLoaded && initialProjectsLoaded && initialQuizzesLoaded
+                    _uiState.update {
+                        it.copy(
+                            quizAttempts = attempts,
+                            isInitialDataLoaded = it.isInitialDataLoaded || allInitialLoaded
+                        )
+                    }
                 }
         }
     }
@@ -561,11 +647,7 @@ class BAQuestViewModel(
 
     fun setRequirementReviewStatus(requirementId: String, status: RequirementReviewStatus) {
         val project = _uiState.value.activeProject ?: return
-        val hasDiscovery = BAAnalysisEngine.countStakeholdersDiscovered(project) > 0
-        val effectiveStatus = when {
-            status == RequirementReviewStatus.CONFIRMED && hasDiscovery -> RequirementReviewStatus.VALIDATED
-            else -> status
-        }
+        // Phase 1 honesty rule: Learner review (CONFIRMED) stays distinct from explicit stakeholder VALIDATED.
         updateActiveProjectInCloud(project.id) { p ->
             val ws = p.analysisWorkspace
             val previous = ws.requirementStatuses[requirementId] ?: RequirementReviewStatus.PENDING
@@ -573,18 +655,18 @@ class BAQuestViewModel(
                 existingHistory = ws.requirementHistory,
                 requirementId = requirementId,
                 previousStatus = previous,
-                newStatus = effectiveStatus,
-                actor = if (effectiveStatus.isStakeholderValidated) "Learner BA + Stakeholder" else "Learner BA",
-                note = when (effectiveStatus) {
+                newStatus = status,
+                actor = if (status.isStakeholderValidated) "Learner BA + Stakeholder" else "Learner BA",
+                note = when (status) {
                     RequirementReviewStatus.NEEDS_CLARIFICATION -> "Flagged for stakeholder clarification"
-                    RequirementReviewStatus.VALIDATED -> "Validated following stakeholder discovery"
-                    RequirementReviewStatus.CONFIRMED -> "Reviewed by learner (awaiting stakeholder discovery)"
+                    RequirementReviewStatus.VALIDATED -> "Explicitly marked Validated after stakeholder confirmation"
+                    RequirementReviewStatus.CONFIRMED -> "Reviewed by learner (awaiting stakeholder validation)"
                     else -> ""
                 }
             )
             p.copy(
                 analysisWorkspace = ws.copy(
-                    requirementStatuses = ws.requirementStatuses + (requirementId to effectiveStatus),
+                    requirementStatuses = ws.requirementStatuses + (requirementId to status),
                     requirementHistory = nextHistory
                 )
             )
@@ -595,11 +677,8 @@ class BAQuestViewModel(
         val project = _uiState.value.activeProject ?: return
         val items = BAAnalysisEngine.buildRequirementItems(project)
         val hasDiscovery = BAAnalysisEngine.countStakeholdersDiscovered(project) > 0
-        val targetStatus = if (hasDiscovery) {
-            RequirementReviewStatus.VALIDATED
-        } else {
-            RequirementReviewStatus.CONFIRMED
-        }
+        // Bulk review only marks pending items as learner-reviewed (CONFIRMED); it never auto-validates or approves them.
+        val targetStatus = RequirementReviewStatus.CONFIRMED
         updateActiveProjectInCloud(project.id) { p ->
             val ws = p.analysisWorkspace
             val updatedStatuses = ws.requirementStatuses.toMutableMap()
@@ -613,9 +692,9 @@ class BAQuestViewModel(
                         requirementId = item.id,
                         previousStatus = current,
                         newStatus = targetStatus,
-                        actor = if (hasDiscovery) "Learner BA + Stakeholder" else "Learner BA",
+                        actor = "Learner BA",
                         note = if (hasDiscovery) {
-                            "Bulk validated after stakeholder discovery"
+                            "Bulk marked Reviewed by learner — verify flagged items and analysis notes before approval"
                         } else {
                             "Reviewed by learner — stakeholder discovery still required before approval"
                         }
@@ -629,12 +708,14 @@ class BAQuestViewModel(
                 )
             )
         }
-        if (!hasDiscovery) {
-            _uiState.update {
-                it.copy(
-                    toastMessage = "Requirements marked Reviewed. Interview at least 1 stakeholder before approving the baseline."
-                )
-            }
+        _uiState.update {
+            it.copy(
+                toastMessage = if (!hasDiscovery) {
+                    "Pending requirements marked Reviewed. Interview at least 1 stakeholder before approving the baseline."
+                } else {
+                    "Pending requirements marked Reviewed (not yet approved). Review any flagged items and analysis notes to approve."
+                }
+            )
         }
     }
 
@@ -793,12 +874,61 @@ class BAQuestViewModel(
         }
     }
 
+    fun dismissLifecycleCompletionFeedback() {
+        _uiState.update { it.copy(lifecycleCompletionFeedback = null) }
+    }
+
+    fun saveFunnelFinding(
+        selectedStageIndex: Int?,
+        observation: String,
+        evidenceRequest: String,
+        timingAnswer: FunnelTimingAnswer?,
+        assisted: Boolean
+    ): FunnelValidationResult? {
+        val project = _uiState.value.activeProject ?: return null
+        val stages = BALifecycleEngine.funnelStagesFor(project)
+        val validation = BALifecycleEngine.validateFunnelSubmission(
+            stages = stages,
+            selectedStageIndex = selectedStageIndex,
+            observation = observation,
+            evidenceRequest = evidenceRequest,
+            timingAnswer = timingAnswer
+        )
+        updateActiveProjectInCloud(project.id) { p ->
+            val ws = p.analysisWorkspace
+            val updatedLab = ws.lifecycleLabData.toMutableMap().apply {
+                if (selectedStageIndex != null) put(FunnelLabKeys.SELECTED_STAGE, selectedStageIndex.toString())
+                put(FunnelLabKeys.OBSERVATION, observation.trim())
+                put(FunnelLabKeys.EVIDENCE_REQUEST, evidenceRequest.trim())
+                if (timingAnswer != null) put(FunnelLabKeys.TIMING_ANSWER, timingAnswer.name)
+                if (validation.isValid) put(FunnelLabKeys.SUBMITTED, "1")
+                if (assisted) put(FunnelLabKeys.ASSISTED, "1")
+            }
+            p.copy(analysisWorkspace = ws.copy(lifecycleLabData = updatedLab))
+        }
+        return validation
+    }
+
     fun completeLifecycleStep(stepId: String) {
         val project = _uiState.value.activeProject ?: return
-        val step = BALifecycleEngine.buildStepsForProject(project).firstOrNull { it.id == stepId } ?: return
+        val allSteps = BALifecycleEngine.buildStepsForProject(project)
+        val stepIndex = allSteps.indexOfFirst { it.id == stepId }
+        if (stepIndex < 0) return
+        val step = allSteps[stepIndex]
         val alreadyCompleted = stepId in project.analysisWorkspace.completedLifecycleSteps
         if (alreadyCompleted) return
 
+        // Domain-layer gate for the first funnel discovery task
+        if (stepId == "p1_funnel") {
+            val validation = BALifecycleEngine.validateFunnelCompletion(project)
+            if (!validation.isValid) {
+                _uiState.update { it.copy(toastMessage = validation.guidingFeedback) }
+                return
+            }
+        }
+
+        val wasAssisted = project.analysisWorkspace.lifecycleLabData[FunnelLabKeys.ASSISTED] == "1" &&
+            stepId == "p1_funnel"
         var xpToAward = 0
         updateActiveProjectInCloud(project.id) { p ->
             val ws = p.analysisWorkspace
@@ -818,12 +948,29 @@ class BAQuestViewModel(
         if (xpToAward > 0) {
             awardUserProfileXp(xpToAward)
         }
+        val nextStep = allSteps.getOrNull(stepIndex + 1)
+        val unlockedSummary = if (nextStep != null) {
+            "Unlocked ${nextStep.stepCode}: ${nextStep.title}"
+        } else {
+            "All ${allSteps.size} Studio lifecycle tasks complete"
+        }
         _uiState.update {
             it.copy(
+                lifecycleCompletionFeedback = LifecycleCompletionFeedback(
+                    eventId = UUID.randomUUID().toString(),
+                    projectId = project.id,
+                    stepId = step.id,
+                    stepCode = step.stepCode,
+                    stepTitle = step.title,
+                    skillTag = step.skillTag,
+                    unlockedSummary = unlockedSummary,
+                    xpAwarded = xpToAward,
+                    wasAssisted = wasAssisted
+                ),
                 toastMessage = if (xpToAward > 0) {
-                    "Step ${step.stepCode} mastered! +$xpToAward XP · Stakeholder rapport increased"
+                    "Step ${step.stepCode} completed! +$xpToAward XP"
                 } else {
-                    "Step ${step.stepCode} mastered!"
+                    "Step ${step.stepCode} completed!"
                 }
             )
         }
@@ -876,11 +1023,22 @@ class BAQuestViewModel(
 
     fun selectProject(projectId: String) {
         _uiState.update { current ->
+            val switchedProject = current.activeProjectId != projectId
             val targetProject = current.projects.firstOrNull { it.id == projectId }
             val phase = stakeholderStateMachine.resolvePhase(targetProject)
             current.copy(
                 activeQuiz = null,
                 activeProjectId = projectId,
+                pendingChatDraft = if (switchedProject) null else current.pendingChatDraft,
+                guidedDiscoveryFeedbackState = if (switchedProject) DiscoveryFeedbackState.Idle else current.guidedDiscoveryFeedbackState,
+                guidedDiscoveryStage = if (switchedProject) GuidedDiscoveryStage.BRIEF else current.guidedDiscoveryStage,
+                isGuidedDiscoveryActive = if (switchedProject) false else current.isGuidedDiscoveryActive,
+                showAnalysisWorkbench = if (switchedProject) false else current.showAnalysisWorkbench,
+                showConfusionHelper = if (switchedProject) false else current.showConfusionHelper,
+                pendingCelebrations = if (switchedProject) emptyList() else current.pendingCelebrations,
+                lifecycleCompletionFeedback = if (switchedProject) null else current.lifecycleCompletionFeedback,
+                errorMessage = if (switchedProject) null else current.errorMessage,
+                toastMessage = if (switchedProject) null else current.toastMessage,
                 currentProjectPhase = phase,
                 currentPhaseGoal = stakeholderStateMachine.phaseGoalFor(phase, current.selectedPersona),
                 currentPhaseProbes = stakeholderStateMachine.recommendedProbesFor(phase, current.selectedPersona),
@@ -941,11 +1099,19 @@ class BAQuestViewModel(
      * signed-in User Profile's current BA Level (`currentRank.level`), then saves it to
      * the user's personal Firestore project history.
      */
-    fun generateNewProject() {
+    fun generateNewProject(
+        openWorkbenchAfterCreate: Boolean = false,
+        forceBeginnerDifficulty: Boolean = false,
+        onCreated: ((BAProject) -> Unit)? = null
+    ) {
         if (_uiState.value.isGeneratingProject) return
         val domainHint = _uiState.value.selectedDomainHint
         val existingTitles = _uiState.value.projects.map { it.title }.toSet()
-        val userLevel = _uiState.value.currentRank.level
+        val userLevel = if (forceBeginnerDifficulty) {
+            ProjectDifficulty.STARTER.minLevel
+        } else {
+            _uiState.value.currentRank.level
+        }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isGeneratingProject = true, errorMessage = null) }
@@ -995,7 +1161,7 @@ class BAQuestViewModel(
                         activeProjectId = newProject.id,
                         isGeneratingProject = false,
                         activeQuiz = null,
-                        showAnalysisWorkbench = true,
+                        showAnalysisWorkbench = openWorkbenchAfterCreate,
                         analysisWorkbenchInitialTab = 0,
                         currentProjectPhase = phase,
                         currentPhaseGoal = stakeholderStateMachine.phaseGoalFor(phase, current.selectedPersona),
@@ -1003,10 +1169,15 @@ class BAQuestViewModel(
                         currentRoundtableGoal = stakeholderStateMachine.roundtableGoalFor(phase),
                         currentRoundtableProbes = stakeholderStateMachine.roundtableProbesFor(phase),
                         stakeholderProfiles = stakeholderStateMachine.profilesForProject(newProject),
-                        toastMessage = "${newProject.difficultyLabel} project created! Confirm requirements to begin (+$xpReward XP)"
+                        toastMessage = if (openWorkbenchAfterCreate) {
+                            "${newProject.difficultyLabel} project created! Review requirements to begin (+$xpReward XP)"
+                        } else {
+                            "${newProject.difficultyLabel} project ready — start with the sponsor problem and stakeholder discovery (+$xpReward XP)"
+                        }
                     )
                 }
                 awardUserProfileXp(xpReward, activeProjectIdOverride = newProject.id)
+                onCreated?.invoke(newProject)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1016,6 +1187,142 @@ class BAQuestViewModel(
                         isGeneratingProject = false,
                         errorMessage = e.localizedMessage
                             ?: "Could not create a new project simulation. Please try again."
+                    )
+                }
+            }
+        }
+    }
+
+    // --- Guided First-Time Discovery Mission (reuses existing projects, chat & analysisWorkspace notes) ---
+
+    fun dismissFirstTimeMissionChoice() {
+        _uiState.update { it.copy(firstMissionChoiceSeen = true) }
+        viewModelScope.launch {
+            dataStore.setFirstMissionChoiceSeen(true)
+        }
+    }
+
+    fun startGuidedDiscoveryMission(onReady: () -> Unit) {
+        _uiState.update {
+            it.copy(
+                firstMissionChoiceSeen = true,
+                guidedDiscoveryStage = GuidedDiscoveryStage.BRIEF,
+                guidedDiscoveryFeedbackState = DiscoveryFeedbackState.Idle,
+                isGuidedDiscoveryActive = true
+            )
+        }
+        viewModelScope.launch {
+            dataStore.setFirstMissionChoiceSeen(true)
+        }
+
+        val existingProject = FirstTimeDiscoveryPolicy.selectBeginnerProjectToReuse(_uiState.value.projects)
+        if (existingProject != null) {
+            selectProject(existingProject.id)
+            onReady()
+        } else {
+            generateNewProject(
+                openWorkbenchAfterCreate = false,
+                forceBeginnerDifficulty = true,
+                onCreated = { onReady() }
+            )
+        }
+    }
+
+    fun openGuidedDiscoveryBrief() {
+        _uiState.update {
+            it.copy(
+                isGuidedDiscoveryActive = true,
+                guidedDiscoveryStage = GuidedDiscoveryStage.BRIEF
+            )
+        }
+    }
+
+    fun openGuidedDiscoveryNotes() {
+        _uiState.update {
+            it.copy(
+                isGuidedDiscoveryActive = true,
+                guidedDiscoveryStage = GuidedDiscoveryStage.NOTES
+            )
+        }
+    }
+
+    fun exitGuidedDiscovery() {
+        _uiState.update {
+            it.copy(
+                isGuidedDiscoveryActive = false,
+                guidedDiscoveryFeedbackState = DiscoveryFeedbackState.Idle
+            )
+        }
+    }
+
+    fun saveDiscoveryProblemStatement(problemStatement: String) {
+        val project = _uiState.value.activeProject ?: return
+        val cleaned = problemStatement.trim()
+        saveAnalysisNotes(
+            problemStatement = cleaned,
+            riskAndAssumption = project.analysisWorkspace.riskAndAssumptionNote
+        )
+        _uiState.update { it.copy(toastMessage = "Discovery notes saved to your project") }
+    }
+
+    fun clearDiscoveryFeedbackState() {
+        _uiState.update { it.copy(guidedDiscoveryFeedbackState = DiscoveryFeedbackState.Idle) }
+    }
+
+    fun requestDiscoveryMentorFeedback(rawProblemStatement: String) {
+        val project = _uiState.value.activeProject ?: return
+        val cleaned = rawProblemStatement.trim()
+        if (cleaned.length < FirstTimeDiscoveryPolicy.MIN_NOTE_CHARS_FOR_FEEDBACK) {
+            _uiState.update {
+                it.copy(
+                    guidedDiscoveryFeedbackState = DiscoveryFeedbackState.Error(
+                        "Write at least a short sentence in your own words before asking the AI Mentor for feedback."
+                    )
+                )
+            }
+            return
+        }
+
+        // Persist the learner's latest draft into existing problemStatementNote first
+        saveAnalysisNotes(
+            problemStatement = cleaned,
+            riskAndAssumption = project.analysisWorkspace.riskAndAssumptionNote
+        )
+
+        val targetPersona = FirstTimeDiscoveryPolicy.buildBrief(project).targetPersona
+        val transcriptSummary = FirstTimeDiscoveryPolicy.formatTranscriptForPrompt(
+            FirstTimeDiscoveryPolicy.buildTranscript(project, targetPersona)
+        )
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(guidedDiscoveryFeedbackState = DiscoveryFeedbackState.Loading) }
+            try {
+                val feedback = withTimeout(60_000L) {
+                    geminiRepository.reviewDiscoveryProblemStatement(
+                        project = project,
+                        transcriptSummary = transcriptSummary,
+                        learnerProblemStatement = cleaned
+                    )
+                }
+                _uiState.update {
+                    it.copy(guidedDiscoveryFeedbackState = DiscoveryFeedbackState.Success(feedback))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: AiMentorUnavailableException) {
+                Log.w(TAG, "AI Mentor feedback unavailable: Firebase AI Logic / App Check not enabled")
+                _uiState.update {
+                    it.copy(
+                        guidedDiscoveryFeedbackState = DiscoveryFeedbackState.Unavailable(
+                            e.message ?: "Live AI Mentor is not enabled yet. Your discovery notes are saved — use the rubric below to self-check your draft or continue to the next task."
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Discovery AI Mentor feedback failed", e)
+                _uiState.update {
+                    it.copy(
+                        guidedDiscoveryFeedbackState = DiscoveryFeedbackState.Error(formatFriendlyError(e))
                     )
                 }
             }
@@ -1770,16 +2077,11 @@ class BAQuestViewModel(
     }
 
     private fun formatFriendlyError(e: Exception): String = when (e) {
-        is MissingApiKeyException -> e.message ?: "Missing GEMINI_API_KEY."
-        is TimeoutCancellationException -> "Gemini took longer than 60 seconds to respond. Your project workspace was safely preserved — please try again."
-        is HttpException -> {
-            when (e.code()) {
-                400 -> "Gemini rejected the request (400). Please check your API key configuration."
-                401, 403 -> "Authentication failed (${e.code()}). Verify GEMINI_API_KEY in the AI Studio Secrets panel."
-                429 -> "Gemini API rate limit reached (429). Your progress is safe — please wait a moment and retry."
-                else -> "Gemini API error (${e.code()}). Your progress is safe — please try again."
-            }
-        }
+        is AiMentorUnavailableException -> e.message
+            ?: "Live AI Mentor is currently unavailable until Firebase AI Logic and App Check setup is completed."
+        is TimeoutCancellationException -> "AI Mentor took too long to respond. Your project workspace was safely preserved — please try again."
+        is QuotaExceededException -> "AI Mentor rate limit reached. Your progress is safe — please wait a moment and retry."
+        is ServerException -> "AI Mentor service error. Your progress is safe — please try again."
         is IOException -> "Network connection error. Your project workspace is saved — check internet access and try again."
         else -> e.localizedMessage ?: "An unexpected error occurred. Your project workspace was preserved."
     }

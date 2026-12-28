@@ -118,28 +118,28 @@ enum class AssistantMode(
 ) {
     GENERAL(
         label = "General",
-        modelId = "gemini-2.5-flash",
-        badge = "2.5 Flash",
+        modelId = "gemini-4-hydrogen",
+        badge = "Hydrogen",
         description = "Balanced BA guidance, user stories & templates",
         roleDirective = "Act as a friendly, structured Senior Business Analyst Coach helping with requirements, user stories, acceptance criteria, and project documentation."
     ),
     DEEP_REASONING(
         label = "Deep Reason",
-        modelId = "gemini-2.5-pro",
-        badge = "2.5 Pro",
+        modelId = "gemini-4-hydrogen",
+        badge = "Deep",
         description = "Complex gap analysis, trade-offs & NFR risks",
         roleDirective = "Act as a Principal Enterprise Business Analyst conducting rigorous deep reasoning: analyze system trade-offs, hidden compliance/security NFRs, dependency risks, and root causes step by step."
     ),
     INTERACTIVE(
         label = "Workshop",
-        modelId = "gemini-2.5-flash",
+        modelId = "gemini-4-hydrogen",
         badge = "Workshop",
         description = "Interactive backlog slicing & stakeholder strategy",
         roleDirective = "Act as an interactive Agile Product & BA Facilitator collaborating closely with the user to slice epics, refine stakeholder negotiation strategies, and workshop edge cases."
     ),
     FAST(
         label = "Quick",
-        modelId = "gemini-2.5-flash-lite",
+        modelId = "gemini-3.5-flash-lite",
         badge = "Flash-Lite",
         description = "Instant BA definitions, checklists & quick edits",
         roleDirective = "Act as a crisp, fast-response BA Assistant providing concise bulleted answers, quick checklists, and rapid user story or acceptance criteria edits."

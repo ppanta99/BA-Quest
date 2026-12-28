@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -53,6 +55,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +84,7 @@ import com.example.data.model.ConfusionActionTarget
 import com.example.data.model.ConfusionTipOption
 import com.example.data.model.CurrentMission
 import com.example.data.model.CurrentMissionResolver
+import com.example.data.model.FirstTimeDiscoveryPolicy
 import com.example.data.model.JobReadyRoadmapEngine
 import com.example.data.model.MissionDestination
 import com.example.data.model.StakeholderPersona
@@ -97,6 +101,8 @@ import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.BALifecycleStudioScreen
 import com.example.ui.screens.BadgesAchievementsScreen
 import com.example.ui.screens.ChatScreen
+import com.example.ui.screens.FirstTimeDiscoveryChoiceScreen
+import com.example.ui.screens.GuidedDiscoveryScreen
 import com.example.ui.screens.HomeDashboardScreen
 import com.example.ui.screens.JobReadyRoadmapScreen
 import com.example.ui.screens.KanbanScreen
@@ -123,6 +129,10 @@ internal object BAQuestRoutes {
     const val BADGES = "badges"
     const val SETTINGS = "settings"
     const val ROADMAP = "job_ready_roadmap"
+    const val GUIDED_DISCOVERY = "guided_discovery"
+    const val GUIDED_TRAVEL_CASE = "guided_travel_case"
+    const val AI_SCENARIO_GENERATOR = "ai_scenario_generator"
+    const val REUSABLE_SCENARIO = "reusable_scenario"
 
     val primaryTabRoutes: List<String> = BAQuestTab.entries.map { it.route }
     val secondaryRoutes: Set<String> = setOf(
@@ -134,7 +144,11 @@ internal object BAQuestRoutes {
         QUIZ,
         BADGES,
         SETTINGS,
-        ROADMAP
+        ROADMAP,
+        GUIDED_DISCOVERY,
+        GUIDED_TRAVEL_CASE,
+        AI_SCENARIO_GENERATOR,
+        REUSABLE_SCENARIO
     )
     val allRegisteredRoutes: Set<String> = primaryTabRoutes.toSet() + secondaryRoutes
 }
@@ -175,6 +189,7 @@ fun BAQuestApp(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     var showNotificationsSheet by remember { mutableStateOf(false) }
     var showOnboardingReplay by remember { mutableStateOf(false) }
+    var pendingNavigateToGuidedDiscovery by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -393,7 +408,42 @@ fun BAQuestApp(
         BAQuestRoutes.BADGES -> stringResource(R.string.badges_screen_title)
         BAQuestRoutes.SETTINGS -> stringResource(R.string.settings_screen_title)
         BAQuestRoutes.ROADMAP -> stringResource(R.string.roadmap_screen_title)
+        BAQuestRoutes.GUIDED_DISCOVERY -> stringResource(R.string.guided_discovery_title)
+        BAQuestRoutes.GUIDED_TRAVEL_CASE -> stringResource(R.string.guided_travel_case_title)
+        BAQuestRoutes.AI_SCENARIO_GENERATOR -> stringResource(R.string.ai_scenario_generator_title)
+        BAQuestRoutes.REUSABLE_SCENARIO -> stringResource(R.string.reusable_scenario_title)
         else -> stringResource(R.string.home_header_title)
+    }
+
+    val showFirstTimeChoice = FirstTimeDiscoveryPolicy.shouldOfferFirstTimeChoice(
+        isInitialDataLoaded = uiState.isInitialDataLoaded && uiState.firstMissionChoiceSeenLoaded,
+        choiceAlreadyHandled = uiState.firstMissionChoiceSeen,
+        projects = uiState.projects,
+        totalXp = uiState.totalXp,
+        quizAttempts = uiState.quizAttempts,
+        unlockedMilestoneLevels = uiState.unlockedMilestoneLevels
+    )
+
+    if (showFirstTimeChoice) {
+        FirstTimeDiscoveryChoiceScreen(
+            isStartingMission = uiState.isGeneratingProject,
+            errorMessage = uiState.errorMessage,
+            onDismissError = viewModel::dismissError,
+            onTryMission = {
+                viewModel.startGuidedDiscoveryMission {
+                    pendingNavigateToGuidedDiscovery = true
+                }
+            },
+            onSkipToProjects = viewModel::dismissFirstTimeMissionChoice
+        )
+        return
+    }
+
+    LaunchedEffect(pendingNavigateToGuidedDiscovery) {
+        if (pendingNavigateToGuidedDiscovery) {
+            pendingNavigateToGuidedDiscovery = false
+            navigateToSecondary(BAQuestRoutes.GUIDED_DISCOVERY)
+        }
     }
 
     ModalNavigationDrawer(
@@ -648,6 +698,7 @@ fun BAQuestApp(
                         modifier = Modifier.weight(1f)
                     ) {
                         composable(BAQuestTab.HOME.route) {
+                            val travelState by viewModel.travelCaseController.state.collectAsState()
                             HomeDashboardScreen(
                                 uiState = uiState,
                                 roadmapSnapshot = roadmapSnapshot,
@@ -657,7 +708,16 @@ fun BAQuestApp(
                                 onDismissError = viewModel::dismissError,
                                 onOpenWorkspace = { navigateToTab(BAQuestTab.WORKSPACE.route) },
                                 onExecuteMission = { mission -> executeMission(mission) },
-                                onOpenRoadmap = { navigateToSecondary(BAQuestRoutes.ROADMAP) }
+                                onOpenRoadmap = { navigateToSecondary(BAQuestRoutes.ROADMAP) },
+                                onOpenGuidedDiscovery = {
+                                    viewModel.openGuidedDiscoveryBrief()
+                                    navigateToSecondary(BAQuestRoutes.GUIDED_DISCOVERY)
+                                },
+                                travelCaseTitle = travelState.travelCase?.title,
+                                travelCaseNextTaskLabel = travelState.nextTask?.let { "${it.stageLabel}: ${it.title}" },
+                                travelCaseWhyChanged = travelState.nextTask?.whyChanged,
+                                onOpenGuidedTravelCase = { navigateToSecondary(BAQuestRoutes.GUIDED_TRAVEL_CASE) },
+                                onOpenAiScenarioGenerator = { navigateToSecondary(BAQuestRoutes.AI_SCENARIO_GENERATOR) }
                             )
                         }
                         composable(BAQuestTab.WORKSPACE.route) {
@@ -699,23 +759,65 @@ fun BAQuestApp(
                                 onOpenMeetingLog = { navigateToSecondary(BAQuestRoutes.MEETING_LOG) },
                                 onDismissError = viewModel::dismissError,
                                 onNavigateToProjects = { navigateToTab(BAQuestTab.HOME.route) },
-                                onConsumeChatDraft = viewModel::consumeChatDraft
+                                onConsumeChatDraft = viewModel::consumeChatDraft,
+                                isGuidedDiscoveryActive = uiState.isGuidedDiscoveryActive,
+                                onWriteDiscoveryNotes = {
+                                    viewModel.openGuidedDiscoveryNotes()
+                                    navigateToSecondary(BAQuestRoutes.GUIDED_DISCOVERY)
+                                }
                             )
                         }
                         composable(BAQuestTab.KANBAN.route) {
-                            KanbanScreen(
-                                uiState = uiState,
-                                onAddStory = viewModel::addUserStory,
-                                onAddAcceptanceCriterion = viewModel::addAcceptanceCriterion,
-                                onMoveStory = viewModel::moveStoryToColumn,
-                                onDeleteStory = viewModel::deleteUserStory,
-                                onOpenStakeholderChat = { persona ->
-                                    viewModel.selectPersona(persona)
-                                    navigateToTab(BAQuestTab.CHAT.route)
-                                },
-                                onOpenMeetingLog = { navigateToSecondary(BAQuestRoutes.MEETING_LOG) },
-                                onNavigateToProjects = { navigateToTab(BAQuestTab.HOME.route) }
-                            )
+                            val travelState by viewModel.travelCaseController.state.collectAsState()
+                            val hasTravelBoard = travelState.progress.scopeApproved && travelState.progress.sprintStarted
+                            var showTravelBoard by remember(hasTravelBoard, uiState.activeProject == null) {
+                                mutableStateOf(hasTravelBoard && uiState.activeProject == null)
+                            }
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                if (hasTravelBoard) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        androidx.compose.material3.FilterChip(
+                                            selected = !showTravelBoard,
+                                            onClick = { showTravelBoard = false },
+                                            label = { Text("Standard Project") },
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        )
+                                        androidx.compose.material3.FilterChip(
+                                            selected = showTravelBoard,
+                                            onClick = { showTravelBoard = true },
+                                            label = { Text("Travel Case (Offline)") },
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        )
+                                    }
+                                }
+                                if (hasTravelBoard && showTravelBoard) {
+                                    com.example.ui.components.TravelKanbanBoardView(
+                                        controller = viewModel.travelCaseController,
+                                        onOpenTravelCase = { navigateToSecondary(BAQuestRoutes.GUIDED_TRAVEL_CASE) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                } else {
+                                    KanbanScreen(
+                                        uiState = uiState,
+                                        onAddStory = viewModel::addUserStory,
+                                        onAddAcceptanceCriterion = viewModel::addAcceptanceCriterion,
+                                        onMoveStory = viewModel::moveStoryToColumn,
+                                        onDeleteStory = viewModel::deleteUserStory,
+                                        onOpenStakeholderChat = { persona ->
+                                            viewModel.selectPersona(persona)
+                                            navigateToTab(BAQuestTab.CHAT.route)
+                                        },
+                                        onOpenMeetingLog = { navigateToSecondary(BAQuestRoutes.MEETING_LOG) },
+                                        onNavigateToProjects = { navigateToTab(BAQuestTab.HOME.route) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
                         }
                         composable(BAQuestRoutes.MEETING_LOG) {
                             MeetingLogScreen(
@@ -808,6 +910,7 @@ fun BAQuestApp(
                             )
                         }
                         composable(BAQuestRoutes.LIFECYCLE) {
+                            val travelState by viewModel.travelCaseController.state.collectAsState()
                             BALifecycleStudioScreen(
                                 uiState = uiState,
                                 onGenerateProject = viewModel::generateNewProject,
@@ -821,7 +924,13 @@ fun BAQuestApp(
                                 onNavigateToProjects = {
                                     navController.popBackStack()
                                     navigateToTab(BAQuestTab.HOME.route)
-                                }
+                                },
+                                onExecuteMission = { mission -> executeMission(mission) },
+                                onDismissCompletionFeedback = viewModel::dismissLifecycleCompletionFeedback,
+                                travelCaseTitle = travelState.travelCase?.title,
+                                travelCaseNextTaskLabel = travelState.nextTask?.let { "${it.stageLabel}: ${it.title}" },
+                                travelCaseWhyChanged = travelState.nextTask?.whyChanged,
+                                onOpenGuidedTravelCase = { navigateToSecondary(BAQuestRoutes.GUIDED_TRAVEL_CASE) }
                             )
                         }
                         composable(BAQuestRoutes.ROADMAP) {
@@ -840,6 +949,86 @@ fun BAQuestApp(
                                         destination = destination,
                                         targetPersona = persona
                                     )
+                                }
+                            )
+                        }
+                        composable(BAQuestRoutes.GUIDED_DISCOVERY) {
+                            GuidedDiscoveryScreen(
+                                project = uiState.activeProject,
+                                quizAttempts = uiState.quizAttempts,
+                                stage = uiState.guidedDiscoveryStage,
+                                feedbackState = uiState.guidedDiscoveryFeedbackState,
+                                onStartInterview = { brief ->
+                                    viewModel.prepareStakeholderQuestion(
+                                        persona = brief.targetPersona,
+                                        question = null,
+                                        useRoundtable = false
+                                    )
+                                    navigateToTab(BAQuestTab.CHAT.route)
+                                },
+                                onOpenNotesStage = viewModel::openGuidedDiscoveryNotes,
+                                onOpenBriefStage = viewModel::openGuidedDiscoveryBrief,
+                                onSaveProblemStatement = viewModel::saveDiscoveryProblemStatement,
+                                onRequestMentorFeedback = viewModel::requestDiscoveryMentorFeedback,
+                                onDismissFeedbackError = viewModel::clearDiscoveryFeedbackState,
+                                onContinueToNextTask = { mission ->
+                                    viewModel.exitGuidedDiscovery()
+                                    navigateForMissionDestination(
+                                        destination = mission.destination,
+                                        targetPersona = mission.targetPersona,
+                                        prefillQuestion = mission.prefillQuestion
+                                    )
+                                },
+                                onExitToHome = {
+                                    viewModel.exitGuidedDiscovery()
+                                    navController.popBackStack(BAQuestTab.HOME.route, inclusive = false)
+                                    navigateToTab(BAQuestTab.HOME.route)
+                                }
+                            )
+                        }
+                        composable(BAQuestRoutes.GUIDED_TRAVEL_CASE) {
+                            com.example.ui.screens.GuidedTravelCaseScreen(
+                                controller = viewModel.travelCaseController,
+                                onExitHome = {
+                                    navController.popBackStack(BAQuestTab.HOME.route, inclusive = false)
+                                    navigateToTab(BAQuestTab.HOME.route)
+                                },
+                                onOpenSharedKanban = {
+                                    navController.popBackStack(BAQuestTab.HOME.route, inclusive = false)
+                                    navigateToTab(BAQuestTab.KANBAN.route)
+                                }
+                            )
+                        }
+                        composable(BAQuestRoutes.AI_SCENARIO_GENERATOR) {
+                            val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+                            var debugOverrideOn by remember {
+                                mutableStateOf(com.example.data.remote.OneShotDebugGate.isTemporarilyEnabled(appCtx))
+                            }
+                            com.example.ui.screens.ScenarioGenerationScreen(
+                                userKey = viewModel.scenarioOwnerUserKey,
+                                store = viewModel.scenarioGenerationStore,
+                                generator = viewModel.oneShotScenarioGenerator,
+                                isLiveEnabled = viewModel.oneShotScenarioProvider.isLiveProviderEnabled,
+                                isDebugOverrideSupported = com.example.data.remote.OneShotDebugGate.isOverrideSupported(),
+                                debugOverrideEnabled = debugOverrideOn,
+                                onSetDebugOverride = { enabled ->
+                                    com.example.data.remote.OneShotDebugGate.setTemporarilyEnabled(appCtx, enabled)
+                                    debugOverrideOn = com.example.data.remote.OneShotDebugGate.isTemporarilyEnabled(appCtx)
+                                },
+                                onOpenGeneratedScenario = { scenarioId ->
+                                    if (viewModel.reusableScenarioController.openScenario(viewModel.scenarioOwnerUserKey, scenarioId)) {
+                                        navigateToSecondary(BAQuestRoutes.REUSABLE_SCENARIO)
+                                    }
+                                },
+                                onOpenOfflineTravelCase = { navigateToSecondary(BAQuestRoutes.GUIDED_TRAVEL_CASE) }
+                            )
+                        }
+                        composable(BAQuestRoutes.REUSABLE_SCENARIO) {
+                            com.example.ui.screens.ReusableScenarioScreen(
+                                controller = viewModel.reusableScenarioController,
+                                onExit = {
+                                    navController.popBackStack(BAQuestTab.HOME.route, inclusive = false)
+                                    navigateToTab(BAQuestTab.HOME.route)
                                 }
                             )
                         }

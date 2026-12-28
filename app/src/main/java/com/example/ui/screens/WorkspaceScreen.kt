@@ -284,7 +284,7 @@ fun WorkspaceScreen(
                     WorkspaceNavRow(
                         icon = Icons.Rounded.Route,
                         title = "BA Lifecycle Studio",
-                        subtitle = "Phase ${lifecycle.activeRecommendedPhase.phaseNumber}: ${lifecycle.activeRecommendedPhase.shortTitle} · ${unified.lifecycleCompletedSteps}/${unified.lifecycleTotalSteps} steps",
+                        subtitle = "Studio Progress · Phase ${lifecycle.activeRecommendedPhase.phaseNumber}: ${lifecycle.activeRecommendedPhase.shortTitle} · ${unified.lifecycleCompletedSteps}/${unified.lifecycleTotalSteps} steps",
                         statusChip = "${unified.lifecycleCompletionPercent}%",
                         onClick = onOpenLifecycleStudio,
                         testTag = "workspace_row_lifecycle"
@@ -306,14 +306,12 @@ fun WorkspaceScreen(
                     WorkspaceNavRow(
                         icon = Icons.Rounded.FactCheck,
                         title = "Requirements & Baseline Approval",
-                        subtitle = if (analysis.isAlreadyConfirmed) {
-                            "Baseline approved · ${analysis.reviewedCount}/${analysis.totalRequirements} requirements reviewed"
-                        } else if (!analysis.hasStakeholderDiscovery) {
-                            "Interview a stakeholder first · ${analysis.reviewedCount}/${analysis.totalRequirements} reviewed"
-                        } else {
-                            "${analysis.reviewedCount}/${analysis.totalRequirements} reviewed · Ready to approve baseline"
+                        subtitle = BAAnalysisEngine.baselineStatusSummary(analysis),
+                        statusChip = when {
+                            analysis.isAlreadyConfirmed -> "Approved"
+                            analysis.isReadyToConfirmBaseline -> "Ready"
+                            else -> "${unified.requirementsReadinessPercent}%"
                         },
-                        statusChip = if (analysis.isAlreadyConfirmed) "Approved" else "${unified.requirementsReadinessPercent}%",
                         onClick = { onOpenAnalysisWorkbench(0) },
                         testTag = "workspace_row_requirements"
                     )

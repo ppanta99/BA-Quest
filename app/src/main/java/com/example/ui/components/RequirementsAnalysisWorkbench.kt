@@ -311,10 +311,8 @@ fun RequirementsKickoffCard(
             Text(
                 text = if (isConfirmed) {
                     "Baseline approved after stakeholder discovery · ${progress.ratedStoriesCount}/${progress.totalStories} stories prioritized with MoSCoW. Reopen anytime to refine your BA notes."
-                } else if (!progress.hasStakeholderDiscovery) {
-                    "Review each requirement, flag unclear items, and interview at least 1 stakeholder before approving the requirements baseline (+${BAAnalysisEngine.BASELINE_CONFIRMATION_XP} XP)."
                 } else {
-                    "Stakeholder discovery active (${progress.stakeholderDiscoveryCount}/4 consulted). Validate requirements and complete your BA analysis to approve the baseline (+${BAAnalysisEngine.BASELINE_CONFIRMATION_XP} XP)."
+                    "${BAAnalysisEngine.baselineStatusSummary(progress)} (+${BAAnalysisEngine.BASELINE_CONFIRMATION_XP} XP on approval)."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

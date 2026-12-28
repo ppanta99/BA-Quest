@@ -29,6 +29,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Business
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -153,6 +155,12 @@ fun HomeDashboardScreen(
     onOpenWorkspace: () -> Unit,
     onExecuteMission: (CurrentMission) -> Unit,
     onOpenRoadmap: () -> Unit,
+    onOpenGuidedDiscovery: (() -> Unit)? = null,
+    travelCaseTitle: String? = null,
+    travelCaseNextTaskLabel: String? = null,
+    travelCaseWhyChanged: String? = null,
+    onOpenGuidedTravelCase: (() -> Unit)? = null,
+    onOpenAiScenarioGenerator: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var showNewProjectDialog by remember { mutableStateOf(false) }
@@ -262,6 +270,22 @@ fun HomeDashboardScreen(
                             onOpenRoadmap = onOpenRoadmap
                         )
                     }
+
+                    if (onOpenGuidedTravelCase != null) {
+                        item(key = "home_guided_travel_case_empty") {
+                            HomeGuidedTravelCaseCard(
+                                title = travelCaseTitle ?: "Try a guided project",
+                                nextTaskLabel = travelCaseNextTaskLabel ?: "Offline Travel Booking Case · Stage 1 Discovery",
+                                whyChanged = travelCaseWhyChanged,
+                                onOpen = onOpenGuidedTravelCase
+                            )
+                        }
+                    }
+                    if (onOpenAiScenarioGenerator != null) {
+                        item(key = "home_ai_scenario_gen_empty") {
+                            HomeAiScenarioGeneratorCard(onOpen = onOpenAiScenarioGenerator)
+                        }
+                    }
                 } else {
                     // Section 2 — Active Project Card (focused solely on current project progress)
                     item(key = "home_active_project_${activeProject.id}") {
@@ -292,13 +316,30 @@ fun HomeDashboardScreen(
                         )
                     }
 
-                    // Section 5 — Accessible Secondary Project Creation
+                    // Section 5 — Accessible Secondary Project Creation & Resume Guided Discovery
                     item(key = "home_project_management") {
                         HomeSecondaryProjectManagement(
                             difficultyLabel = uiState.currentRank.currentDifficulty.label,
                             isGenerating = uiState.isGeneratingProject,
-                            onRequestNewProject = { showNewProjectDialog = true }
+                            onRequestNewProject = { showNewProjectDialog = true },
+                            onOpenGuidedDiscovery = onOpenGuidedDiscovery
                         )
+                    }
+
+                    if (onOpenGuidedTravelCase != null) {
+                        item(key = "home_guided_travel_case") {
+                            HomeGuidedTravelCaseCard(
+                                title = travelCaseTitle ?: "Try a guided project",
+                                nextTaskLabel = travelCaseNextTaskLabel ?: "Offline Travel Booking Case · Stage 1 Discovery",
+                                whyChanged = travelCaseWhyChanged,
+                                onOpen = onOpenGuidedTravelCase
+                            )
+                        }
+                    }
+                    if (onOpenAiScenarioGenerator != null) {
+                        item(key = "home_ai_scenario_gen") {
+                            HomeAiScenarioGeneratorCard(onOpen = onOpenAiScenarioGenerator)
+                        }
                     }
                 }
 
@@ -892,33 +933,55 @@ fun HomeJobReadyRoadmapCard(
 private fun HomeSecondaryProjectManagement(
     difficultyLabel: String,
     isGenerating: Boolean,
-    onRequestNewProject: () -> Unit
+    onRequestNewProject: () -> Unit,
+    onOpenGuidedDiscovery: (() -> Unit)? = null
 ) {
-    OutlinedButton(
-        onClick = onRequestNewProject,
-        enabled = !isGenerating,
-        shape = RoundedCornerShape(BAQuestRadii.button),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = BAQuestTouchTargets.MinTarget)
-            .testTag("home_start_new_project_button")
-    ) {
-        if (isGenerating) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
-                strokeWidth = 2.dp
-            )
-            Spacer(modifier = Modifier.width(BAQuestSpacing.sm))
-            Text("Preparing your simulated company and project scenario...")
-        } else {
-            Icon(
-                imageVector = Icons.Rounded.Add,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(BAQuestSpacing.sm))
-            Text("Start New $difficultyLabel Project")
+    Column(verticalArrangement = Arrangement.spacedBy(BAQuestSpacing.sm)) {
+        if (onOpenGuidedDiscovery != null) {
+            OutlinedButton(
+                onClick = onOpenGuidedDiscovery,
+                shape = RoundedCornerShape(BAQuestRadii.button),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = BAQuestTouchTargets.MinTarget)
+                    .testTag("home_resume_guided_discovery_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoStories,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(BAQuestSpacing.sm))
+                Text("Resume Guided Discovery")
+            }
+        }
+        OutlinedButton(
+            onClick = onRequestNewProject,
+            enabled = !isGenerating,
+            shape = RoundedCornerShape(BAQuestRadii.button),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = BAQuestTouchTargets.MinTarget)
+                .testTag("home_start_new_project_button")
+        ) {
+            if (isGenerating) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp
+                )
+                Spacer(modifier = Modifier.width(BAQuestSpacing.sm))
+                Text("Preparing your simulated company and project scenario...")
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(BAQuestSpacing.sm))
+                Text("Start New $difficultyLabel Project")
+            }
         }
     }
 }
@@ -1152,4 +1215,137 @@ private fun ProjectSwitcherDialog(
             }
         }
     )
+}
+
+@Composable
+private fun HomeGuidedTravelCaseCard(
+    title: String,
+    nextTaskLabel: String,
+    whyChanged: String? = null,
+    onOpen: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(BAQuestRadii.card),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_guided_travel_case_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(BAQuestSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Route,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Try a guided project · Offline",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+            Text(
+                text = nextTaskLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (!whyChanged.isNullOrBlank()) {
+                Text(
+                    text = "Why it changed: $whyChanged",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            OutlinedButton(
+                onClick = onOpen,
+                shape = RoundedCornerShape(BAQuestRadii.button),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = BAQuestTouchTargets.MinTarget)
+                    .testTag("home_try_guided_project_button")
+            ) {
+                Text("Try a guided project")
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeAiScenarioGeneratorCard(
+    onOpen: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(BAQuestRadii.card),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_ai_scenario_generator_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(BAQuestSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Generate a new project with AI",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Internet for creation · Plays offline afterwards",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Text(
+                text = "Create a fictional BA scenario in another industry using one AI request (live requests stay off until approved).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedButton(
+                onClick = onOpen,
+                shape = RoundedCornerShape(BAQuestRadii.button),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = BAQuestTouchTargets.MinTarget)
+                    .testTag("home_generate_ai_project_button")
+            ) {
+                Text("Generate a new project with AI")
+            }
+        }
+    }
 }

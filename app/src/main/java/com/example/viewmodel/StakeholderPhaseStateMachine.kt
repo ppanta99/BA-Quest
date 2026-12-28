@@ -704,8 +704,8 @@ class StakeholderPhaseStateMachine(
             primaryStory = stories.firstOrNull { it.priority == StoryPriority.HIGH } ?: stories.firstOrNull(),
             largestStory = stories.maxByOrNull { it.storyPoints } ?: stories.firstOrNull(),
             lowStory = stories.firstOrNull { it.priority == StoryPriority.LOW } ?: stories.lastOrNull(),
-            inProgressStory = stories.firstOrNull { it.column == KanbanColumn.IN_PROGRESS } ?: stories.firstOrNull(),
-            qaStory = stories.firstOrNull { it.column == KanbanColumn.QA_REVIEW } ?: stories.firstOrNull(),
+            inProgressStory = stories.firstOrNull { it.column == KanbanColumn.IN_PROGRESS },
+            qaStory = stories.firstOrNull { it.column == KanbanColumn.QA_REVIEW },
             topMetric = project.keyMetrics.firstOrNull() ?: "measurable operational ROI",
             secondaryMetric = project.keyMetrics.getOrNull(1) ?: (project.keyMetrics.firstOrNull() ?: "customer adoption"),
             topConstraint = project.constraints.firstOrNull() ?: "fixed release timeline and compliance guardrails",
@@ -723,12 +723,20 @@ class StakeholderPhaseStateMachine(
         story: UserStory,
         ctx: PhaseResponseContext
     ): String {
+        val statusPrefix = "${story.code} is currently in ${story.column.label}"
         val phaseNote = when (phase) {
-            ProjectPhase.DISCOVERY -> "Since we're still in Discovery, let's make sure ${story.code} genuinely moves ${ctx.topMetric} before we lock it in."
-            ProjectPhase.REFINEMENT -> "For Refinement, ${story.code} needs at least ${BAGovernanceValidator.MIN_ACCEPTANCE_CRITERIA} clear, testable acceptance criteria — right now we're at ${story.acceptanceCriteria.size} — before we pull it into In Progress."
-            ProjectPhase.DELIVERY -> "While we're in Sprint Delivery, let's keep ${story.code} protected from scope creep around ${ctx.topConstraint} and pin any trade-offs before QA."
-            ProjectPhase.QA_VERIFICATION -> "In QA right now, ${story.code} needs to clear every happy path and failure check before we call it Done."
-            ProjectPhase.RELEASE_RETROSPECTIVE -> "Now that ${story.code} is live, I'm excited to watch how it moves ${ctx.topMetric} and see what we want to improve next."
+            ProjectPhase.DISCOVERY -> "$statusPrefix. Since the project is in Discovery, let's make sure ${story.code} genuinely moves ${ctx.topMetric} before we lock it in."
+            ProjectPhase.REFINEMENT -> "$statusPrefix. For Refinement, ${story.code} needs at least ${BAGovernanceValidator.MIN_ACCEPTANCE_CRITERIA} clear, testable acceptance criteria — right now we're at ${story.acceptanceCriteria.size} — before we pull it into In Progress."
+            ProjectPhase.DELIVERY -> "$statusPrefix. While the project is in Sprint Delivery, let's keep ${story.code} protected from scope creep around ${ctx.topConstraint} and pin any trade-offs before QA."
+            ProjectPhase.QA_VERIFICATION -> when (story.column) {
+                KanbanColumn.QA_REVIEW -> "$statusPrefix and needs to clear every happy path and failure check before we call it Done."
+                KanbanColumn.DONE -> "$statusPrefix — verification is complete for this story."
+                else -> "$statusPrefix, even though the project has other stories in QA Verification. It is not in QA yet — move it through Refinement and In Progress first."
+            }
+            ProjectPhase.RELEASE_RETROSPECTIVE -> when (story.column) {
+                KanbanColumn.DONE -> "$statusPrefix. Now that ${story.code} is complete, let's watch how it moves ${ctx.topMetric} and see what we want to improve next."
+                else -> "$statusPrefix, while the project wraps up release review. Confirm whether ${story.code} is deferred to a future release before closing."
+            }
         }
         val (baseReply, _) = LocalBASimulationEngine.generateStakeholderReply(
             project = ctx.project,

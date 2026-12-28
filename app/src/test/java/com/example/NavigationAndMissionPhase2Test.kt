@@ -256,9 +256,23 @@ class NavigationAndMissionPhase2Test {
         assertTrue(BAQuestRoutes.ROADMAP in BAQuestRoutes.secondaryRoutes)
         assertTrue(BAQuestRoutes.ROADMAP in BAQuestRoutes.allRegisteredRoutes)
 
+        assertEquals("guided_discovery", BAQuestRoutes.GUIDED_DISCOVERY)
+        assertFalse(BAQuestRoutes.GUIDED_DISCOVERY in BAQuestRoutes.primaryTabRoutes)
+        assertTrue(BAQuestRoutes.GUIDED_DISCOVERY in BAQuestRoutes.secondaryRoutes)
+        assertTrue(BAQuestRoutes.GUIDED_DISCOVERY in BAQuestRoutes.allRegisteredRoutes)
+
+        assertEquals("guided_travel_case", BAQuestRoutes.GUIDED_TRAVEL_CASE)
+        assertFalse(BAQuestRoutes.GUIDED_TRAVEL_CASE in BAQuestRoutes.primaryTabRoutes)
+        assertTrue(BAQuestRoutes.GUIDED_TRAVEL_CASE in BAQuestRoutes.secondaryRoutes)
+        assertTrue(BAQuestRoutes.GUIDED_TRAVEL_CASE in BAQuestRoutes.allRegisteredRoutes)
+
         // Secondary routes have no duplicates and do not overlap primary tabs
         assertEquals(BAQuestRoutes.secondaryRoutes.size, BAQuestRoutes.secondaryRoutes.distinct().size)
-        assertEquals(9, BAQuestRoutes.secondaryRoutes.size)
+        assertTrue(BAQuestRoutes.AI_SCENARIO_GENERATOR in BAQuestRoutes.secondaryRoutes)
+        assertFalse(BAQuestRoutes.AI_SCENARIO_GENERATOR in BAQuestRoutes.primaryTabRoutes)
+        assertTrue(BAQuestRoutes.REUSABLE_SCENARIO in BAQuestRoutes.secondaryRoutes)
+        assertFalse(BAQuestRoutes.REUSABLE_SCENARIO in BAQuestRoutes.primaryTabRoutes)
+        assertEquals(13, BAQuestRoutes.secondaryRoutes.size)
         assertEquals(
             BAQuestRoutes.primaryTabRoutes.size + BAQuestRoutes.secondaryRoutes.size,
             BAQuestRoutes.allRegisteredRoutes.size

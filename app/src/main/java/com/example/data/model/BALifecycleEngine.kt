@@ -1611,6 +1611,121 @@ object BALifecycleEngine {
         val checklist: List<String>
     )
 
+    // --- Pure Funnel Analysis & Domain Validation (Phase 1) ---
+
+    /**
+     * Computes exact absolute and 1-decimal percentage drop-offs between consecutive funnel stages.
+     * Supports ties for both largest percentage drop and largest absolute drop.
+     */
+    fun analyzeFunnel(stages: List<FunnelStageMetric>): FunnelComparisonSummary {
+        val transitions = buildList {
+            for (i in 1 until stages.size) {
+                val prev = stages[i - 1]
+                val curr = stages[i]
+                val loss = (prev.usersCount - curr.usersCount).coerceAtLeast(0)
+                val tenths = if (prev.usersCount > 0) {
+                    ((loss.toLong() * 1000L + (prev.usersCount / 2)) / prev.usersCount).toInt()
+                } else {
+                    0
+                }
+                add(
+                    FunnelStageTransition(
+                        stageIndex = i,
+                        fromStageName = prev.stageName,
+                        toStageName = curr.stageName,
+                        previousCount = prev.usersCount,
+                        currentCount = curr.usersCount,
+                        absoluteLoss = loss,
+                        dropPercentTenths = tenths
+                    )
+                )
+            }
+        }
+        val maxPercent = transitions.maxOfOrNull { it.dropPercentTenths } ?: 0
+        val maxAbs = transitions.maxOfOrNull { it.absoluteLoss } ?: 0
+        return FunnelComparisonSummary(
+            transitions = transitions,
+            highestPercentDropIndices = transitions.filter { it.dropPercentTenths == maxPercent && maxPercent > 0 }
+                .map { it.stageIndex },
+            highestAbsoluteDropIndices = transitions.filter { it.absoluteLoss == maxAbs && maxAbs > 0 }
+                .map { it.stageIndex },
+            maxPercentDropTenths = maxPercent,
+            maxAbsoluteLoss = maxAbs
+        )
+    }
+
+    private fun hasMeaningfulWords(text: String, minWords: Int, minAlphanumericChars: Int): Boolean {
+        val cleaned = text.trim()
+        val words = cleaned.split(Regex("\\s+"))
+            .map { token -> token.filter { it.isLetterOrDigit() } }
+            .filter { it.isNotEmpty() }
+        val totalChars = words.sumOf { it.length }
+        return words.size >= minWords && totalChars >= minAlphanumericChars
+    }
+
+    /**
+     * Validates the learner's funnel discovery attempt in the domain layer.
+     * On wrong attempts, returns a guiding question without revealing the answer.
+     */
+    fun validateFunnelSubmission(
+        stages: List<FunnelStageMetric>,
+        selectedStageIndex: Int?,
+        observation: String,
+        evidenceRequest: String,
+        timingAnswer: FunnelTimingAnswer?
+    ): FunnelValidationResult {
+        val comparison = analyzeFunnel(stages)
+        val hasValidStageSelection = selectedStageIndex != null && selectedStageIndex in 1 until stages.size
+        val isStageCorrect = hasValidStageSelection && selectedStageIndex in comparison.highestPercentDropIndices
+        val isTimingCorrect = timingAnswer == FunnelTimingAnswer.ONLY_SHOWS_DROP_OFF_NOT_DURATION
+        val isObsOk = hasMeaningfulWords(observation, minWords = 3, minAlphanumericChars = 12)
+        val isEvidenceOk = hasMeaningfulWords(evidenceRequest, minWords = 2, minAlphanumericChars = 8)
+
+        val feedback = when {
+            selectedStageIndex == null ->
+                "Select the stage transition where you think the biggest share of users leaves before checking your finding."
+            selectedStageIndex == 0 ->
+                "Stage 1 is the entry baseline—no users have moved between steps yet. Which later transition shows the steepest proportional drop?"
+            !isObsOk ->
+                "Describe what you noticed in the counts in your own words (at least 3 real words explaining the drop-off you see)."
+            !isEvidenceOk ->
+                "Specify what evidence, logs, or stakeholder input you would request next to find out WHY users leave."
+            timingAnswer == null ->
+                "Answer the timing question: do these user counts tell you how long each step takes?"
+            !isStageCorrect ->
+                "Compare the loss against the users who ENTERED that step, not just the raw headcount. Which transition loses the largest fraction of its incoming users?"
+            !isTimingCorrect ->
+                "Look closely at what units appear in this table. Are there any timestamps or durations recorded—or only user counts?"
+            else ->
+                "Sound BA analysis: you isolated the steepest proportional drop-off, requested further evidence before naming a root cause, and recognized that funnel counts do not measure step duration."
+        }
+
+        val isValid = isStageCorrect && isTimingCorrect && isObsOk && isEvidenceOk
+        return FunnelValidationResult(
+            isValid = isValid,
+            isStageCorrect = isStageCorrect,
+            isTimingCorrect = isTimingCorrect,
+            isObservationMeaningful = isObsOk,
+            isEvidenceRequestMeaningful = isEvidenceOk,
+            guidingFeedback = feedback,
+            comparison = comparison
+        )
+    }
+
+    /**
+     * Domain-level completion gate for step p1_funnel using persisted lifecycleLabData.
+     */
+    fun validateFunnelCompletion(project: BAProject): FunnelValidationResult {
+        val data = project.analysisWorkspace.lifecycleLabData
+        return validateFunnelSubmission(
+            stages = funnelStagesFor(project),
+            selectedStageIndex = data[FunnelLabKeys.SELECTED_STAGE]?.toIntOrNull(),
+            observation = data[FunnelLabKeys.OBSERVATION].orEmpty(),
+            evidenceRequest = data[FunnelLabKeys.EVIDENCE_REQUEST].orEmpty(),
+            timingAnswer = FunnelTimingAnswer.fromKey(data[FunnelLabKeys.TIMING_ANSWER])
+        )
+    }
+
     // --- Scenario-Adaptive Interactive Micro-Lab Data Generators ---
 
     fun funnelStagesFor(project: BAProject): List<FunnelStageMetric> {

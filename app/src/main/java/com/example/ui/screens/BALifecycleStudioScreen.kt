@@ -95,6 +95,15 @@ import com.example.data.model.BALifecycleStep
 import com.example.data.model.BAProject
 import com.example.data.model.InteractiveLabType
 import com.example.data.model.StepActionRedirect
+import android.provider.Settings
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import com.example.data.model.CurrentMission
+import com.example.data.model.CurrentMissionResolver
+import com.example.data.model.LifecycleCompletionFeedback
+import com.example.data.model.MissionDestination
 import com.example.ui.components.BALifecycleInteractiveLab
 import com.example.ui.components.horizontalScreenPadding
 import com.example.ui.components.widthClassFor
@@ -221,6 +230,12 @@ fun BALifecycleStudioScreen(
     onCompleteStep: (stepId: String) -> Unit,
     onExecuteRedirect: (StepActionRedirect) -> Unit,
     onNavigateToProjects: () -> Unit,
+    onExecuteMission: (CurrentMission) -> Unit = {},
+    onDismissCompletionFeedback: () -> Unit = {},
+    travelCaseTitle: String? = null,
+    travelCaseNextTaskLabel: String? = null,
+    travelCaseWhyChanged: String? = null,
+    onOpenGuidedTravelCase: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val activeProject = uiState.activeProject
@@ -230,6 +245,10 @@ fun BALifecycleStudioScreen(
             isGenerating = uiState.isGeneratingProject,
             onGenerateProject = onGenerateProject,
             onNavigateToProjects = onNavigateToProjects,
+            travelCaseTitle = travelCaseTitle,
+            travelCaseNextTaskLabel = travelCaseNextTaskLabel,
+            travelCaseWhyChanged = travelCaseWhyChanged,
+            onOpenGuidedTravelCase = onOpenGuidedTravelCase,
             modifier = modifier
         )
         return
@@ -276,8 +295,22 @@ fun BALifecycleStudioScreen(
         mutableStateOf(LifecycleStudioDefaults.COMPLETED_TASKS_EXPANDED_BY_DEFAULT)
     }
 
-    var floatingXpBanner by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(floatingXpBanner) {
+    val context = LocalContext.current
+    val animationsReduced = remember(context) {
+        try {
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        } catch (_: Exception) {
+            false
+        }
+    }
+    val homeMission = remember(activeProject, uiState.quizAttempts) {
+        CurrentMissionResolver.resolveMission(activeProject, uiState.quizAttempts)
+    }
+    val activeCompletionEvent = uiState.lifecycleCompletionFeedback
+        ?.takeIf { it.projectId == activeProject.id }
+
+    var floatingXpBanner by remember(activeProject.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(activeProject.id, floatingXpBanner) {
         if (floatingXpBanner != null) {
             delay(1800L)
             floatingXpBanner = null
@@ -328,6 +361,22 @@ fun BALifecycleStudioScreen(
                             totalXp = uiState.totalXp,
                             onJumpToNextRecommended = { snapshot.nextStep?.let(::selectStepDirect) }
                         )
+                    }
+                    item(key = "mission_alignment_${activeProject.id}") {
+                        StudioHomeMissionAlignmentCard(
+                            mission = homeMission,
+                            onExecuteMission = onExecuteMission
+                        )
+                    }
+                    if (travelCaseTitle != null && travelCaseNextTaskLabel != null && onOpenGuidedTravelCase != null) {
+                        item(key = "guided_travel_alignment_tablet") {
+                            StudioGuidedTravelAlignmentCard(
+                                title = travelCaseTitle,
+                                nextTaskLabel = travelCaseNextTaskLabel,
+                                whyChanged = travelCaseWhyChanged,
+                                onOpen = onOpenGuidedTravelCase
+                            )
+                        }
                     }
                     item(key = "expandable_roadmap") {
                         ExpandableLifecycleRoadmapCard(
@@ -384,11 +433,7 @@ fun BALifecycleStudioScreen(
                             onSaveNote = { note -> onSaveUserNote(activeStep.id, note) },
                             onSaveLabEntry = onSaveLabEntry,
                             onCompleteStep = {
-                                val wasDone = activeStep.id in completedStepIds
                                 onCompleteStep(activeStep.id)
-                                if (!wasDone) {
-                                    floatingXpBanner = "+${activeStep.xpReward} XP · Step ${activeStep.stepCode} Mastered!"
-                                }
                             },
                             onNextStep = { advanceToNextStep() },
                             onExecuteRedirect = onExecuteRedirect
@@ -417,6 +462,22 @@ fun BALifecycleStudioScreen(
                             totalXp = uiState.totalXp,
                             onJumpToNextRecommended = { snapshot.nextStep?.let(::selectStepDirect) }
                         )
+                    }
+                    item(key = "mission_alignment_${activeProject.id}") {
+                        StudioHomeMissionAlignmentCard(
+                            mission = homeMission,
+                            onExecuteMission = onExecuteMission
+                        )
+                    }
+                    if (travelCaseTitle != null && travelCaseNextTaskLabel != null && onOpenGuidedTravelCase != null) {
+                        item(key = "guided_travel_alignment_phone") {
+                            StudioGuidedTravelAlignmentCard(
+                                title = travelCaseTitle,
+                                nextTaskLabel = travelCaseNextTaskLabel,
+                                whyChanged = travelCaseWhyChanged,
+                                onOpen = onOpenGuidedTravelCase
+                            )
+                        }
                     }
                     item(key = "expandable_roadmap") {
                         ExpandableLifecycleRoadmapCard(
@@ -464,11 +525,7 @@ fun BALifecycleStudioScreen(
                             onSaveNote = { note -> onSaveUserNote(activeStep.id, note) },
                             onSaveLabEntry = onSaveLabEntry,
                             onCompleteStep = {
-                                val wasDone = activeStep.id in completedStepIds
                                 onCompleteStep(activeStep.id)
-                                if (!wasDone) {
-                                    floatingXpBanner = "+${activeStep.xpReward} XP · Step ${activeStep.stepCode} Mastered!"
-                                }
                             },
                             onNextStep = { advanceToNextStep() },
                             onExecuteRedirect = onExecuteRedirect
@@ -479,11 +536,33 @@ fun BALifecycleStudioScreen(
             }
         }
 
-        // Animated Floating +XP Celebration Toast Banner
+        // One-shot Completion Success Card (emitted ONLY on genuine incomplete -> complete transition)
         AnimatedVisibility(
-            visible = floatingXpBanner != null,
-            enter = fadeIn(tween(220)) + scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)),
-            exit = fadeOut(tween(220)) + scaleOut(),
+            visible = activeCompletionEvent != null,
+            enter = if (animationsReduced) fadeIn(tween(0)) else fadeIn(tween(220)) + scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy), initialScale = 0.94f),
+            exit = if (animationsReduced) fadeOut(tween(0)) else fadeOut(tween(180)) + scaleOut(targetScale = 0.96f),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .widthIn(max = 520.dp)
+        ) {
+            activeCompletionEvent?.let { event ->
+                StudioCompletionFeedbackCard(
+                    event = event,
+                    onContinue = {
+                        onDismissCompletionFeedback()
+                        advanceToNextStep()
+                    },
+                    onDismiss = onDismissCompletionFeedback
+                )
+            }
+        }
+
+        // Animated Floating +XP Banner (for sharp decision answers only; reset on project switch)
+        AnimatedVisibility(
+            visible = activeCompletionEvent == null && floatingXpBanner != null,
+            enter = if (animationsReduced) fadeIn(tween(0)) else fadeIn(tween(220)) + scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)),
+            exit = if (animationsReduced) fadeOut(tween(0)) else fadeOut(tween(220)) + scaleOut(),
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = 12.dp)
@@ -510,6 +589,203 @@ fun BALifecycleStudioScreen(
                         color = Color.White,
                         fontWeight = FontWeight.Bold
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudioHomeMissionAlignmentCard(
+    mission: CurrentMission,
+    onExecuteMission: (CurrentMission) -> Unit
+) {
+    val isInStudio = mission.destination == MissionDestination.LIFECYCLE_STUDIO
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f),
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("studio_home_mission_alignment")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Explore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = if (isInStudio) "Same as Home Mission · Next Studio Step" else "Next Mission on Home · ${mission.phaseLabel}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = mission.title,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (!isInStudio) {
+                OutlinedButton(
+                    onClick = { onExecuteMission(mission) },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("studio_go_to_home_mission_button")
+                ) {
+                    Text("Open", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudioGuidedTravelAlignmentCard(
+    title: String,
+    nextTaskLabel: String,
+    whyChanged: String? = null,
+    onOpen: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("studio_guided_travel_alignment")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Guided Project · $title",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = nextTaskLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!whyChanged.isNullOrBlank()) {
+                    Text(
+                        text = "Why it changed: $whyChanged",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            OutlinedButton(
+                onClick = onOpen,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("studio_open_guided_travel_button")
+            ) {
+                Text("Open", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudioCompletionFeedbackCard(
+    event: LifecycleCompletionFeedback,
+    onContinue: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.25.dp, BadgeEmerald),
+        shadowElevation = 8.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .testTag("studio_completion_feedback_card")
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = "Task completed",
+                    tint = BadgeEmerald,
+                    modifier = Modifier.size(22.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = buildString {
+                            append("Completed ${event.stepCode}")
+                            if (event.xpAwarded > 0) append(" · +${event.xpAwarded} XP")
+                            if (event.wasAssisted) append(" · Assisted")
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Skill practised: ${event.skillTag}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+            Text(
+                text = event.unlockedSummary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Stay here")
+                }
+                Button(
+                    onClick = onContinue,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("studio_completion_next_button")
+                ) {
+                    Text("Continue to Next Task")
                 }
             }
         }
@@ -1450,6 +1726,7 @@ private fun ActiveStepWorkspaceCard(
                     project = project,
                     step = currentStep,
                     labData = labData,
+                    isStepCompleted = isCompleted,
                     onSaveLabEntry = onSaveLabEntry
                 )
 
@@ -1477,14 +1754,16 @@ private fun ActiveStepWorkspaceCard(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        TextButton(
-                            onClick = { noteDraft = currentStep.reflectionStarter },
-                            modifier = Modifier.testTag("fill_reflection_starter_${currentStep.id}")
-                        ) {
-                            Text(
-                                text = "Use BA Starter",
-                                style = MaterialTheme.typography.labelMedium
-                            )
+                        if (currentStep.id != "p1_funnel") {
+                            TextButton(
+                                onClick = { noteDraft = currentStep.reflectionStarter },
+                                modifier = Modifier.testTag("fill_reflection_starter_${currentStep.id}")
+                            ) {
+                                Text(
+                                    text = "Use BA Starter",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
                         }
                     }
 
@@ -1499,7 +1778,11 @@ private fun ActiveStepWorkspaceCard(
                         onValueChange = { noteDraft = it },
                         placeholder = {
                             Text(
-                                text = currentStep.reflectionStarter,
+                                text = if (currentStep.id == "p1_funnel") {
+                                    "Summarize your own funnel finding and the next evidence you need."
+                                } else {
+                                    currentStep.reflectionStarter
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
@@ -1582,6 +1865,16 @@ private fun ActiveStepWorkspaceCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    val canCompleteFunnel = currentStep.id != "p1_funnel" ||
+                        BALifecycleEngine.validateFunnelSubmission(
+                            stages = BALifecycleEngine.funnelStagesFor(project),
+                            selectedStageIndex = labData[com.example.data.model.FunnelLabKeys.SELECTED_STAGE]?.toIntOrNull(),
+                            observation = labData[com.example.data.model.FunnelLabKeys.OBSERVATION].orEmpty(),
+                            evidenceRequest = labData[com.example.data.model.FunnelLabKeys.EVIDENCE_REQUEST].orEmpty(),
+                            timingAnswer = com.example.data.model.FunnelTimingAnswer.fromKey(
+                                labData[com.example.data.model.FunnelLabKeys.TIMING_ANSWER]
+                            )
+                        ).isValid
                     Button(
                         onClick = {
                             if (noteDraft.isNotBlank() && noteDraft.trim() != savedNote.trim()) {
@@ -1593,6 +1886,7 @@ private fun ActiveStepWorkspaceCard(
                                 onNextStep()
                             }
                         },
+                        enabled = isCompleted || canCompleteFunnel,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (isCompleted) colors.success else MaterialTheme.colorScheme.primary,
@@ -1611,6 +1905,7 @@ private fun ActiveStepWorkspaceCard(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = when {
+                                !isCompleted && !canCompleteFunnel -> "Verify Funnel Finding First"
                                 !isCompleted -> "Complete Task ${currentStep.stepCode} (+${currentStep.xpReward} XP)"
                                 hasNextStep -> "Completed ✓ · Continue to Next Task"
                                 else -> "All BA Phases Complete ✓"
@@ -1671,6 +1966,10 @@ private fun EmptyLifecycleOnboarding(
     isGenerating: Boolean,
     onGenerateProject: () -> Unit,
     onNavigateToProjects: () -> Unit,
+    travelCaseTitle: String? = null,
+    travelCaseNextTaskLabel: String? = null,
+    travelCaseWhyChanged: String? = null,
+    onOpenGuidedTravelCase: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -1710,6 +2009,14 @@ private fun EmptyLifecycleOnboarding(
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold
                 )
+                if (travelCaseTitle != null && travelCaseNextTaskLabel != null && onOpenGuidedTravelCase != null) {
+                    StudioGuidedTravelAlignmentCard(
+                        title = travelCaseTitle,
+                        nextTaskLabel = travelCaseNextTaskLabel,
+                        whyChanged = travelCaseWhyChanged,
+                        onOpen = onOpenGuidedTravelCase
+                    )
+                }
                 Text(
                     text = "Generate any project scenario to practice all 6 core BA phases plus adaptive domain compliance and enterprise scaling phases interactively.",
                     style = MaterialTheme.typography.bodyMedium,

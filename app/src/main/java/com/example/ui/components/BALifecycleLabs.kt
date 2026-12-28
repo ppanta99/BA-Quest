@@ -71,6 +71,21 @@ import com.example.data.model.BALifecycleEngine
 import com.example.data.model.BALifecycleStep
 import com.example.data.model.BAProject
 import com.example.data.model.InteractiveLabType
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import com.example.data.model.FunnelLabKeys
+import com.example.data.model.FunnelTimingAnswer
+import com.example.data.model.FunnelValidationResult
 import com.example.ui.theme.BadgeAmber
 import com.example.ui.theme.BadgeEmerald
 import com.example.ui.theme.BadgeIndigo
@@ -85,6 +100,7 @@ fun BALifecycleInteractiveLab(
     project: BAProject,
     step: BALifecycleStep,
     labData: Map<String, String>,
+    isStepCompleted: Boolean = false,
     onSaveLabEntry: (key: String, value: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -103,7 +119,12 @@ fun BALifecycleInteractiveLab(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             when (step.labType) {
-                InteractiveLabType.FUNNEL_INSPECTOR -> FunnelInspectorLab(project)
+                InteractiveLabType.FUNNEL_INSPECTOR -> FunnelInspectorLab(
+                    project = project,
+                    labData = labData,
+                    isStepCompleted = isStepCompleted,
+                    onSaveLabEntry = onSaveLabEntry
+                )
                 InteractiveLabType.FACT_VS_HYPOTHESIS -> FactHypothesisLab(project, labData, onSaveLabEntry)
                 InteractiveLabType.POWER_INTEREST_RACI -> PowerInterestRaciLab(labData, onSaveLabEntry)
                 InteractiveLabType.FR_NFR_CLASSIFIER -> FrNfrClassifierLab(project, labData, onSaveLabEntry)
@@ -161,51 +182,133 @@ private fun LabSectionHeader(
     }
 }
 
-// 1. FUNNEL INSPECTOR LAB
+// 1. FUNNEL INSPECTOR LAB (Neutral discovery — learner selects & explains before answer is shown)
 @Composable
-private fun FunnelInspectorLab(project: BAProject) {
+private fun FunnelInspectorLab(
+    project: BAProject,
+    labData: Map<String, String>,
+    isStepCompleted: Boolean,
+    onSaveLabEntry: (String, String) -> Unit
+) {
     val stages = remember(project.id, project.title) { BALifecycleEngine.funnelStagesFor(project) }
+    val comparison = remember(stages) { BALifecycleEngine.analyzeFunnel(stages) }
     val maxUsers = (stages.firstOrNull()?.usersCount ?: 10_000).coerceAtLeast(1)
-    var selectedIdx by remember(project.id) {
-        mutableIntStateOf(stages.indexOfFirst { it.isPrimaryBottleneck }.coerceAtLeast(0))
+
+    val restoredStageIdx = labData[FunnelLabKeys.SELECTED_STAGE]?.toIntOrNull()
+    val restoredObs = labData[FunnelLabKeys.OBSERVATION].orEmpty()
+    val restoredEvidence = labData[FunnelLabKeys.EVIDENCE_REQUEST].orEmpty()
+    val restoredTiming = FunnelTimingAnswer.fromKey(labData[FunnelLabKeys.TIMING_ANSWER])
+    val restoredSubmitted = labData[FunnelLabKeys.SUBMITTED] == "1"
+    val restoredAssisted = labData[FunnelLabKeys.ASSISTED] == "1"
+
+    var selectedIdx by remember(project.id) { mutableIntStateOf(restoredStageIdx ?: -1) }
+    var observationText by remember(project.id) { mutableStateOf(restoredObs) }
+    var evidenceText by remember(project.id) { mutableStateOf(restoredEvidence) }
+    var selectedTiming by remember(project.id) { mutableStateOf(restoredTiming) }
+    var hintLevel by remember(project.id) { mutableIntStateOf(if (restoredAssisted) 2 else 0) }
+    var wasAssisted by remember(project.id) { mutableStateOf(restoredAssisted) }
+    var validationResult by remember(project.id) {
+        mutableStateOf<FunnelValidationResult?>(
+            if (restoredSubmitted || isStepCompleted) {
+                BALifecycleEngine.validateFunnelSubmission(
+                    stages = stages,
+                    selectedStageIndex = restoredStageIdx,
+                    observation = restoredObs,
+                    evidenceRequest = restoredEvidence,
+                    timingAnswer = restoredTiming
+                )
+            } else {
+                null
+            }
+        )
     }
+
+    val isRevealed = isStepCompleted || validationResult?.isValid == true
+    val isHistoricalReadOnly = isStepCompleted && !restoredSubmitted
 
     LabSectionHeader(
         icon = Icons.Rounded.FilterAlt,
         title = stringResource(R.string.lab_funnel_title),
-        subtitle = "Tap any stage bar to inspect conversion drop-off and pinpoint the real leak."
+        subtitle = if (isRevealed) {
+            "Review your submitted funnel comparison and timing limitation below."
+        } else {
+            "Inspect the raw stage counts below, choose one transition, and explain your finding before checking."
+        }
     )
 
+    if (wasAssisted && isRevealed) {
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = BadgeAmber.copy(alpha = 0.14f)
+        ) {
+            Text(
+                text = "Completed with hint (Assisted)",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
+    }
+
+    if (isHistoricalReadOnly) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "Historical completion preserved (read-only preview). No duplicate XP will be awarded.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(10.dp)
+            )
+        }
+    }
+
+    // Neutral stage bars — NO red highlight, NO "LEAK" badge, NO precomputed percentages before valid check
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         stages.forEachIndexed { idx, stage ->
             val fraction by animateFloatAsState(
                 targetValue = (stage.usersCount.toFloat() / maxUsers.toFloat()).coerceIn(0.08f, 1f),
-                animationSpec = tween(durationMillis = 550 + idx * 80, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = 420 + idx * 50, easing = FastOutSlowInEasing),
                 label = "funnel_bar_$idx"
             )
             val isSelected = idx == selectedIdx
+            val transition = if (isRevealed && idx > 0) comparison.transitions.getOrNull(idx - 1) else null
+            val isHighestPct = isRevealed && idx in comparison.highestPercentDropIndices
+            val isHighestAbs = isRevealed && idx in comparison.highestAbsoluteDropIndices
+
             val barColor = when {
-                stage.isPrimaryBottleneck -> MaterialTheme.colorScheme.error
                 isSelected -> MaterialTheme.colorScheme.primary
-                else -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.72f)
+                isHighestPct -> MaterialTheme.colorScheme.secondary
+                else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
             }
 
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = if (isSelected) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent,
+                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceContainerLowest,
                 border = BorderStroke(
-                    width = if (isSelected) 1.dp else 0.5.dp,
-                    color = if (isSelected) barColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    width = if (isSelected) 1.5.dp else 0.75.dp,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .clickable { selectedIdx = idx }
+                    .semantics {
+                        role = Role.RadioButton
+                        selected = isSelected
+                    }
+                    .clickable(enabled = !isStepCompleted) {
+                        selectedIdx = idx
+                        onSaveLabEntry(FunnelLabKeys.SELECTED_STAGE, idx.toString())
+                    }
                     .testTag("funnel_stage_$idx")
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -216,33 +319,38 @@ private fun FunnelInspectorLab(project: BAProject) {
                             text = "${idx + 1}. ${stage.stageName}",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = if (stage.isPrimaryBottleneck || isSelected) FontWeight.Bold else FontWeight.Medium
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier.weight(1f)
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = "%,d".format(stage.usersCount),
+                                text = if (idx == 0) "%,d entered".format(stage.usersCount) else "%,d".format(stage.usersCount),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            if (stage.dropPercentFromPrevious > 0) {
+                            if (transition != null) {
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
-                                    color = if (stage.isPrimaryBottleneck) {
-                                        MaterialTheme.colorScheme.errorContainer
+                                    color = if (isHighestPct) {
+                                        MaterialTheme.colorScheme.secondaryContainer
                                     } else {
                                         MaterialTheme.colorScheme.surfaceContainerHigh
                                     }
                                 ) {
                                     Text(
-                                        text = if (stage.isPrimaryBottleneck) "-${stage.dropPercentFromPrevious}% LEAK" else "-${stage.dropPercentFromPrevious}%",
+                                        text = "-%,d (${transition.formattedDropPercent})".format(transition.absoluteLoss),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (stage.isPrimaryBottleneck) {
-                                            MaterialTheme.colorScheme.onErrorContainer
+                                        color = if (isHighestPct) {
+                                            MaterialTheme.colorScheme.onSecondaryContainer
                                         } else {
                                             MaterialTheme.colorScheme.onSurfaceVariant
                                         },
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
@@ -253,45 +361,323 @@ private fun FunnelInspectorLab(project: BAProject) {
                         progress = { fraction },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(8.dp)
+                            .height(7.dp)
                             .clip(RoundedCornerShape(999.dp)),
                         color = barColor,
                         trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         strokeCap = StrokeCap.Round
+                    )
+                    if (isRevealed && (isHighestPct || isHighestAbs)) {
+                        val tags = buildList {
+                            if (isHighestPct) add(if (comparison.hasPercentTie) "Tied highest % drop" else "Highest % drop")
+                            if (isHighestAbs) add(if (comparison.hasAbsoluteTie) "Tied largest count loss" else "Largest count loss")
+                        }
+                        Text(
+                            text = tags.joinToString(" · "),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (!isStepCompleted) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(
+                value = observationText,
+                onValueChange = {
+                    observationText = it
+                    onSaveLabEntry(FunnelLabKeys.OBSERVATION, it.trim())
+                },
+                label = { Text("What drop-off did you observe? (your own words)") },
+                placeholder = { Text("State which transition stood out and compare what you see.") },
+                minLines = 2,
+                maxLines = 4,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("funnel_observation_input")
+            )
+
+            OutlinedTextField(
+                value = evidenceText,
+                onValueChange = {
+                    evidenceText = it
+                    onSaveLabEntry(FunnelLabKeys.EVIDENCE_REQUEST, it.trim())
+                },
+                label = { Text("What evidence will you request next to learn WHY?") },
+                placeholder = { Text("e.g. which logs, timestamps, or stakeholder input you need") },
+                minLines = 2,
+                maxLines = 3,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("funnel_evidence_input")
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Schedule,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "Do these user counts prove which step takes the longest time?",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                FunnelTimingAnswer.entries.forEach { option ->
+                    val optionSelected = selectedTiming == option
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (optionSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(
+                            width = if (optionSelected) 1.5.dp else 0.75.dp,
+                            color = if (optionSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .semantics {
+                                role = Role.RadioButton
+                                selected = optionSelected
+                            }
+                            .clickable {
+                                selectedTiming = option
+                                onSaveLabEntry(FunnelLabKeys.TIMING_ANSWER, option.name)
+                            }
+                            .testTag("funnel_timing_${option.name}")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (optionSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                                contentDescription = null,
+                                tint = if (optionSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = option.label,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        if (hintLevel < 2) {
+                            hintLevel += 1
+                            if (hintLevel == 2) {
+                                wasAssisted = true
+                                onSaveLabEntry(FunnelLabKeys.ASSISTED, "1")
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("funnel_hint_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.HelpOutline,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = when (hintLevel) {
+                            0 -> "Hint"
+                            1 -> "Show Example"
+                            else -> "Example Shown"
+                        }
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        val result = BALifecycleEngine.validateFunnelSubmission(
+                            stages = stages,
+                            selectedStageIndex = selectedIdx.takeIf { it >= 0 },
+                            observation = observationText,
+                            evidenceRequest = evidenceText,
+                            timingAnswer = selectedTiming
+                        )
+                        validationResult = result
+                        if (selectedIdx >= 0) onSaveLabEntry(FunnelLabKeys.SELECTED_STAGE, selectedIdx.toString())
+                        onSaveLabEntry(FunnelLabKeys.OBSERVATION, observationText.trim())
+                        onSaveLabEntry(FunnelLabKeys.EVIDENCE_REQUEST, evidenceText.trim())
+                        selectedTiming?.let { onSaveLabEntry(FunnelLabKeys.TIMING_ANSWER, it.name) }
+                        if (result.isValid) {
+                            onSaveLabEntry(FunnelLabKeys.SUBMITTED, "1")
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("funnel_check_submit_button")
+                ) {
+                    Text(
+                        text = "Check & Save Finding",
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
         }
     }
 
-    val activeStage = stages.getOrNull(selectedIdx)
-    if (activeStage != null) {
-        val prevCount = stages.getOrNull(selectedIdx - 1)?.usersCount
-        val lostCount = if (prevCount != null) (prevCount - activeStage.usersCount).coerceAtLeast(0) else 0
+    // Progressive Hints (Hint 1 = guiding question only; Hint 2 = worked example, marks Assisted)
+    if (hintLevel >= 1 && !isRevealed) {
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = if (activeStage.isPrimaryBottleneck) {
-                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
-            } else {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-            },
+            color = BadgeSky.copy(alpha = 0.12f),
+            border = BorderStroke(0.5.dp, BadgeSky.copy(alpha = 0.4f)),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(
-                text = if (activeStage.isPrimaryBottleneck && prevCount != null) {
-                    val exactDrop = ((lostCount * 1000.0) / prevCount).roundToInt() / 10.0
-                    "Primary Bottleneck: %,d of %,d users dropped here ($exactDrop%% drop). Remember: this funnel proves WHERE the problem occurs—now investigate WHY with logs & 5 Whys!"
-                        .format(lostCount, prevCount)
-                } else if (prevCount != null) {
-                    "Stage Insight: %,d users exited between the previous step and '${activeStage.stageName}' (-${activeStage.dropPercentFromPrevious}%). Compare this with the final bottleneck before prioritizing."
-                        .format(lostCount)
-                } else {
-                    "Entry Baseline: %,d total users entered the funnel. Tap the red bottleneck bar at the bottom to inspect the primary leak.".format(activeStage.usersCount)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(11.dp)
-            )
+            Column(
+                modifier = Modifier.padding(11.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = if (hintLevel == 1) {
+                        "Hint 1 (Guiding Question): If 100 users enter Stage A and lose 30, vs 20 users entering Stage D and losing 10, which transition loses a larger SHARE of its incoming users? And can counts alone show how many minutes users waited?"
+                    } else {
+                        "Worked Example (Assisted): Suppose 10,800 -> 8,200 loses 2,600 users (24.1%) while 4,200 -> 2,600 loses 1,600 users (38.1%). The earlier step has the larger raw count loss, while the later step has the higher percentage drop. Neither proves step duration—you need timestamped duration logs for speed targets."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+    }
+
+    // Inline Feedback (Guiding question on invalid; comparison + timing insight on valid)
+    validationResult?.let { res ->
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = if (res.isValid) {
+                BadgeEmerald.copy(alpha = 0.12f)
+            } else {
+                BadgeAmber.copy(alpha = 0.14f)
+            },
+            border = BorderStroke(
+                width = 0.75.dp,
+                color = if (res.isValid) BadgeEmerald.copy(alpha = 0.5f) else BadgeAmber.copy(alpha = 0.5f)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { liveRegion = LiveRegionMode.Polite }
+                .testTag("funnel_validation_feedback")
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = if (res.isValid) "Finding Verified" else "Revise & Try Again",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = res.guidingFeedback,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (res.isValid) {
+                    Text(
+                        text = "Remember: A high drop-off shows WHERE users left—not the proven root cause, and not how long the step takes. Confirm WHY with stakeholder interviews and timestamped duration logs.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+
+    // Calculated comparison summary shown ONLY after valid submission or completed historical step
+    if (isRevealed) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("funnel_comparison_summary")
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "Calculated Transition Comparison",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold
+                )
+                comparison.transitions.forEach { t ->
+                    val tags = buildList {
+                        if (t.stageIndex in comparison.highestPercentDropIndices) {
+                            add(if (comparison.hasPercentTie) "Tied max %" else "Max %")
+                        }
+                        if (t.stageIndex in comparison.highestAbsoluteDropIndices) {
+                            add(if (comparison.hasAbsoluteTie) "Tied max count" else "Max count")
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${t.stageIndex}→${t.stageIndex + 1}: ${t.toStageName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "-%,d (%s)%s".format(
+                                t.absoluteLoss,
+                                t.formattedDropPercent,
+                                if (tags.isNotEmpty()) " · ${tags.joinToString("/")}" else ""
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (tags.isNotEmpty()) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (tags.isNotEmpty()) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
+                }
+                Text(
+                    text = "Missing timing data: This table contains user counts only—no timestamps or elapsed durations—so it cannot measure step speed.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

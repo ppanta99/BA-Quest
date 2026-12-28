@@ -296,6 +296,28 @@ object BAAnalysisEngine {
         )
     }
 
+    /**
+     * Returns an honest, single-line summary of baseline approval readiness derived directly
+     * from [evaluateProgress], never claiming readiness while requirements remain unreviewed
+     * or flagged, or while discovery/analysis prerequisites are unmet.
+     */
+    fun baselineStatusSummary(progress: AnalysisProgressSnapshot): String = when {
+        progress.isAlreadyConfirmed ->
+            "Baseline approved · ${progress.reviewedCount}/${progress.totalRequirements} requirements reviewed"
+        progress.isReadyToConfirmBaseline ->
+            "${progress.reviewedCount}/${progress.totalRequirements} reviewed · Ready to approve baseline"
+        progress.clarificationCount > 0 ->
+            "Resolve ${progress.clarificationCount} flagged requirement${if (progress.clarificationCount == 1) "" else "s"} before approval (${progress.reviewedCount}/${progress.totalRequirements} reviewed)"
+        !progress.hasStakeholderDiscovery ->
+            "Interview a stakeholder first · ${progress.reviewedCount}/${progress.totalRequirements} reviewed"
+        progress.pendingCount > 0 ->
+            "Review ${progress.pendingCount} remaining requirement${if (progress.pendingCount == 1) "" else "s"} before approval (${progress.confirmedCount}/${progress.totalRequirements} cleared)"
+        progress.totalRequirements == 0 ->
+            "No requirements generated yet"
+        else ->
+            "Complete MoSCoW ratings or Problem/Risk notes before approval"
+    }
+
     fun starterProblemAngles(project: BAProject): List<String> {
         val topMetric = project.keyMetrics.firstOrNull() ?: project.businessGoal
         return listOf(

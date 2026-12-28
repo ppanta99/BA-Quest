@@ -205,3 +205,91 @@ data class BALifecycleProgressSnapshot(
     val isAllPhasesComplete: Boolean
         get() = totalSteps > 0 && completedStepsCount >= totalSteps
 }
+
+/**
+ * Computed metrics for a transition from one funnel stage to the next.
+ * Used for both percentage loss and absolute count loss comparisons (including ties).
+ */
+data class FunnelStageTransition(
+    val stageIndex: Int,
+    val fromStageName: String,
+    val toStageName: String,
+    val previousCount: Int,
+    val currentCount: Int,
+    val absoluteLoss: Int,
+    val dropPercentTenths: Int
+) {
+    val dropPercent: Double
+        get() = dropPercentTenths / 10.0
+
+    val formattedDropPercent: String
+        get() = "${dropPercentTenths / 10}.${dropPercentTenths % 10}%"
+}
+
+/**
+ * Pure funnel comparison summary distinguishing percentage drop-off, absolute drop-off, and ties.
+ */
+data class FunnelComparisonSummary(
+    val transitions: List<FunnelStageTransition>,
+    val highestPercentDropIndices: List<Int>,
+    val highestAbsoluteDropIndices: List<Int>,
+    val maxPercentDropTenths: Int,
+    val maxAbsoluteLoss: Int
+) {
+    val hasPercentTie: Boolean get() = highestPercentDropIndices.size > 1
+    val hasAbsoluteTie: Boolean get() = highestAbsoluteDropIndices.size > 1
+}
+
+/**
+ * Distinguishes funnel exit counts from elapsed step duration (time-to-complete).
+ */
+enum class FunnelTimingAnswer(val label: String) {
+    PROVES_SLOWEST_STEP("Counts prove which step takes the longest time"),
+    ONLY_SHOWS_DROP_OFF_NOT_DURATION("Counts only show where users leave, not how long a step takes"),
+    SUM_OF_COUNTS("Adding stage counts reveals total processing time");
+
+    companion object {
+        fun fromKey(raw: String?): FunnelTimingAnswer? = entries.firstOrNull { it.name == raw }
+    }
+}
+
+/**
+ * Domain-layer validation outcome for the first discovery funnel exercise (p1_funnel).
+ */
+data class FunnelValidationResult(
+    val isValid: Boolean,
+    val isStageCorrect: Boolean,
+    val isTimingCorrect: Boolean,
+    val isObservationMeaningful: Boolean,
+    val isEvidenceRequestMeaningful: Boolean,
+    val guidingFeedback: String,
+    val comparison: FunnelComparisonSummary
+)
+
+/**
+ * Existing analysisWorkspace.lifecycleLabData keys for the funnel discovery exercise.
+ * Reuses the existing map so no Firestore schema or rule changes are required.
+ */
+object FunnelLabKeys {
+    const val SELECTED_STAGE = "funnel_selected_stage"
+    const val OBSERVATION = "funnel_observation"
+    const val EVIDENCE_REQUEST = "funnel_evidence_request"
+    const val TIMING_ANSWER = "funnel_timing_answer"
+    const val SUBMITTED = "funnel_submitted"
+    const val ASSISTED = "funnel_assisted"
+}
+
+/**
+ * One-shot completion event emitted ONLY on a genuine incomplete -> complete transition.
+ */
+data class LifecycleCompletionFeedback(
+    val eventId: String,
+    val projectId: String,
+    val stepId: String,
+    val stepCode: String,
+    val stepTitle: String,
+    val skillTag: String,
+    val unlockedSummary: String,
+    val xpAwarded: Int,
+    val wasAssisted: Boolean = false
+)

@@ -1,0 +1,922 @@
+{
+  "schemaVersion": 1,
+  "id": "travel-booking-01",
+  "locale": "en-GB",
+  "type": "fictional_training_case",
+  "difficulty": "Junior BA",
+  "company": {
+    "name": "Harbour Trail Travel",
+    "description": "A small travel operator selling guided trips with a vehicle and a guide. Support staff confirm both by email."
+  },
+  "title": "Curated Travel Package Booking Overhaul",
+  "sponsor": {
+    "name": "Sam Cooper",
+    "role": "Programme sponsor",
+    "memo": "We’re losing customers at the payment page. Can we make it quicker? Support tells me they spend four hours a day confirming vehicles and guides by email. I need a recommendation before the next release."
+  },
+  "delivery": {
+    "approach": "Hybrid",
+    "context": "A fixed supplier contract and financial controls require approval. The team can test changes in short iterations.",
+    "sprintGoal": "Reduce manual follow-up without confirming an unavailable package.",
+    "capacityPoints": 8,
+    "changeAuthority": "Sponsor, after the delivery team estimates the impact and Finance reviews payment risk.",
+    "businessAcceptanceOwner": "Travel Operations Lead",
+    "daysPerWeek": 5
+  },
+  "metrics": [
+    {
+      "id": "M1",
+      "name": "Payment-page abandonment",
+      "unit": "percent",
+      "definition": "Sessions reaching the payment page without a confirmed booking, divided by sessions reaching that page, × 100.",
+      "baseline": {
+        "count": 270,
+        "total": 1000
+      },
+      "targetMax": 15,
+      "pilot": {
+        "count": 190,
+        "total": 1000
+      }
+    },
+    {
+      "id": "M2",
+      "name": "Manual confirmation time",
+      "unit": "minutes per working day",
+      "definition": "Staff handling time per check multiplied by daily checks. Excludes time waiting for a supplier to respond.",
+      "baseline": {
+        "checks": 48,
+        "minutesPerCheck": 5
+      },
+      "targetMax": 120,
+      "pilot": {
+        "checks": 48,
+        "minutesPerCheck": 2
+      }
+    },
+    {
+      "id": "M3",
+      "name": "Duplicate confirmed allocations",
+      "unit": "bookings",
+      "definition": "Confirmed bookings allocating the same vehicle or guide to two customers for an overlapping time slot.",
+      "baseline": {
+        "count": 0
+      },
+      "targetMax": 0,
+      "pilot": {
+        "count": 0
+      }
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E01",
+      "stage": 1,
+      "source": "Weekly booking extract",
+      "text": "Of 1,000 sessions reaching payment, 730 ended in a confirmed booking. Of the other 270, 180 ended while availability was pending, 60 followed a declined payment and 30 have no recorded reason."
+    },
+    {
+      "id": "E02",
+      "stage": 1,
+      "source": "Support time log",
+      "text": "48 checks per working day at five minutes of staff time each. Waiting for a supplier is recorded separately."
+    },
+    {
+      "id": "E03",
+      "stage": 2,
+      "source": "Travel Operations Lead",
+      "text": "The system asks Support to check availability only after the customer reaches payment. The customer sees a spinner while we wait for both suppliers."
+    },
+    {
+      "id": "E04",
+      "stage": 2,
+      "source": "Finance Manager",
+      "text": "We can authorise a payment, but we must not capture funds until both the vehicle and guide are allocated to the booking."
+    },
+    {
+      "id": "E05",
+      "stage": 2,
+      "source": "Lead Developer",
+      "text": "The legacy supplier API cannot lock a vehicle or guide in real time. The existing reservations desk can allocate both in a shared register, one request at a time."
+    },
+    {
+      "id": "E06",
+      "stage": 2,
+      "source": "Customer Support Rep",
+      "text": "We retype the same date, vehicle and guide details into two emails and then copy replies into a spreadsheet. The booking form already has those details."
+    },
+    {
+      "id": "E07",
+      "stage": 2,
+      "source": "Customer follow-up sample",
+      "text": "In 20 follow-up calls with customers who left while waiting, 12 said they could not tell whether the booking was still active. This sample is small and not random."
+    },
+    {
+      "id": "E08",
+      "stage": 2,
+      "source": "Supplier contract",
+      "text": "The supplier confirms availability only during office hours. A request after hours can stay pending overnight."
+    },
+    {
+      "id": "E09",
+      "stage": 3,
+      "source": "Observed booking trace",
+      "text": "A customer waited 18 minutes for a supplier reply. The combined staff handling time for this booking was five minutes. This is one example, not an average."
+    },
+    {
+      "id": "E10",
+      "stage": 5,
+      "source": "Pilot report",
+      "text": "The pilot used the same definitions as the baseline. Of 1,000 sessions reaching payment, 810 were confirmed. There were 48 checks per day at two minutes each and no duplicate confirmed allocations observed."
+    }
+  ],
+  "stakeholders": [
+    {
+      "id": "S1",
+      "name": "Asha Patel",
+      "role": "Travel Operations Lead",
+      "goal": "Reduce delays and reassure customers.",
+      "power": "high",
+      "interest": "high",
+      "conflict": "Wants immediate confirmation even when the supplier has not replied.",
+      "topic": "What does the customer experience while waiting?",
+      "dialogue": [
+        {
+          "id": "S1a",
+          "keywords": [
+            "wait",
+            "delay",
+            "pending",
+            "process",
+            "booking",
+            "customer",
+            "confirm",
+            "spinner",
+            "payment",
+            "availability",
+            "journey",
+            "happen",
+            "experience",
+            "slow",
+            "leave",
+            "status",
+            "step",
+            "what",
+            "time"
+          ],
+          "unlocks": "E03"
+        },
+        {
+          "id": "S1b",
+          "keywords": [
+            "why",
+            "leave",
+            "drop",
+            "evidence",
+            "feedback",
+            "customer",
+            "example",
+            "how",
+            "tell",
+            "what",
+            "reason",
+            "follow",
+            "survey",
+            "call",
+            "more",
+            "explain",
+            "show",
+            "data",
+            "numbers",
+            "know"
+          ],
+          "unlocks": "E07",
+          "requires": "S1a"
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "name": "Maya Green",
+      "role": "Finance Manager",
+      "goal": "Prevent avoidable refunds and payment disputes.",
+      "power": "high",
+      "interest": "low",
+      "conflict": "Wants no capture before allocation. Interest rises if financial controls change.",
+      "topic": "When may we take payment?",
+      "dialogue": [
+        {
+          "id": "S2a",
+          "keywords": [
+            "payment",
+            "money",
+            "charge",
+            "cash",
+            "authorise",
+            "funds",
+            "refund",
+            "risk",
+            "cost",
+            "rule",
+            "control",
+            "capture",
+            "financial",
+            "finance",
+            "what",
+            "when",
+            "how",
+            "must",
+            "constraint",
+            "before",
+            "after"
+          ],
+          "unlocks": "E04"
+        },
+        {
+          "id": "S2b",
+          "keywords": [
+            "why",
+            "payment",
+            "exception",
+            "example",
+            "risk",
+            "capture",
+            "refund",
+            "what",
+            "how",
+            "when",
+            "if",
+            "control",
+            "detail",
+            "more",
+            "impact",
+            "explain",
+            "show"
+          ],
+          "unlocks": "E04",
+          "requires": "S2a",
+          "reply": "For example, an authorisation may be in place while the guide is pending. We must still wait before capturing the funds."
+        }
+      ]
+    },
+    {
+      "id": "S3",
+      "name": "Leo Brooks",
+      "role": "Lead Developer",
+      "goal": "Avoid promising an unsupported reservation mechanism.",
+      "power": "high",
+      "interest": "high",
+      "conflict": "A real-time supplier lock is not possible with the existing interface.",
+      "topic": "What can the supplier system guarantee?",
+      "dialogue": [
+        {
+          "id": "S3a",
+          "keywords": [
+            "api",
+            "supplier",
+            "technical",
+            "legacy",
+            "lock",
+            "locking",
+            "capability",
+            "can",
+            "cannot",
+            "system",
+            "realtime",
+            "real",
+            "time",
+            "reserve",
+            "availability",
+            "booking",
+            "vehicle",
+            "guide",
+            "constraint",
+            "risk",
+            "booking",
+            "what",
+            "how",
+            "support",
+            "allocate"
+          ],
+          "unlocks": "E05"
+        },
+        {
+          "id": "S3b",
+          "keywords": [
+            "why",
+            "register",
+            "manual",
+            "what",
+            "when",
+            "how",
+            "if",
+            "detail",
+            "more",
+            "impact",
+            "explain",
+            "show",
+            "hours",
+            "delay",
+            "supplier",
+            "availability",
+            "contract",
+            "pending",
+            "exception"
+          ],
+          "unlocks": "E08",
+          "requires": "S3a"
+        }
+      ]
+    },
+    {
+      "id": "S4",
+      "name": "Ruth Hall",
+      "role": "Customer Support Rep",
+      "goal": "Reduce repeat typing and follow-up calls.",
+      "power": "low",
+      "interest": "high",
+      "conflict": "Wants automation without creating more exceptions for staff.",
+      "topic": "Which part of the check takes effort?",
+      "dialogue": [
+        {
+          "id": "S4a",
+          "keywords": [
+            "work",
+            "workload",
+            "time",
+            "manual",
+            "process",
+            "email",
+            "emails",
+            "effort",
+            "check",
+            "delay",
+            "support",
+            "type",
+            "copy",
+            "retype",
+            "details",
+            "what",
+            "how",
+            "when",
+            "problem",
+            "data",
+            "booking",
+            "happen",
+            "day",
+            "example",
+            "task",
+            "steps"
+          ],
+          "unlocks": "E06"
+        },
+        {
+          "id": "S4b",
+          "keywords": [
+            "why",
+            "what",
+            "when",
+            "how",
+            "if",
+            "detail",
+            "more",
+            "impact",
+            "explain",
+            "show",
+            "time",
+            "example",
+            "hours",
+            "delay",
+            "supplier",
+            "availability",
+            "wait",
+            "priority",
+            "effort"
+          ],
+          "unlocks": "E02",
+          "requires": "S4a",
+          "reply": "We recorded 48 checks at five minutes each. That is four hours of staff time a day, not four hours of supplier waiting."
+        }
+      ]
+    }
+  ],
+  "discovery": {
+    "hypotheses": [
+      {
+        "id": "H1",
+        "claim": "Unclear status while awaiting availability may contribute to abandonment.",
+        "supportedBy": [
+          "E01",
+          "E03",
+          "E07"
+        ],
+        "limits": "Timing and a small interview sample do not prove causation.",
+        "test": "Compare a clear pending-status message against the existing spinner, using comparable groups."
+      },
+      {
+        "id": "H2",
+        "claim": "Repeated manual entry contributes to support effort.",
+        "supportedBy": [
+          "E02",
+          "E06"
+        ],
+        "test": "Observe handling time before and after prefilled requests for the same number of daily checks."
+      },
+      {
+        "id": "H3",
+        "claim": "Payment failures also contribute to abandonment.",
+        "supportedBy": [
+          "E01"
+        ],
+        "test": "Separate declined payments from availability-related exits."
+      }
+    ],
+    "contextFactors": [
+      {
+        "type": "Economic",
+        "example": "Staff time has an opportunity cost. Track hours saved before claiming cash savings."
+      },
+      {
+        "type": "Technological",
+        "example": "The supplier API cannot lock inventory.",
+        "evidenceId": "E05"
+      },
+      {
+        "type": "Internal process",
+        "example": "Repeated typing is an internal process issue, not an external PESTLE factor.",
+        "evidenceId": "E06"
+      }
+    ]
+  },
+  "process": {
+    "asIs": [
+      {
+        "id": "A1",
+        "lane": "Customer",
+        "label": "Enter trip details and reach payment",
+        "next": [
+          "A2"
+        ]
+      },
+      {
+        "id": "A2",
+        "lane": "Booking system",
+        "label": "Display a spinner and send the case to Support",
+        "next": [
+          "A3"
+        ]
+      },
+      {
+        "id": "A3",
+        "lane": "Support",
+        "label": "Retype trip details into two emails",
+        "next": [
+          "A4"
+        ]
+      },
+      {
+        "id": "A4",
+        "lane": "Suppliers",
+        "label": "Reply about guide and vehicle availability",
+        "next": [
+          "A5"
+        ]
+      },
+      {
+        "id": "A5",
+        "lane": "Support",
+        "label": "Copy replies into the spreadsheet",
+        "next": [
+          "A6"
+        ]
+      },
+      {
+        "id": "A6",
+        "lane": "Reservations desk",
+        "label": "Can both resources be allocated?",
+        "next": [
+          "A7",
+          "A8"
+        ],
+        "conditions": [
+          "yes",
+          "no"
+        ]
+      },
+      {
+        "id": "A7",
+        "lane": "Booking system",
+        "label": "Process payment and confirm if successful",
+        "next": []
+      },
+      {
+        "id": "A8",
+        "lane": "Support",
+        "label": "Offer another date or close the request",
+        "next": []
+      }
+    ],
+    "toBe": [
+      {
+        "id": "B1",
+        "lane": "Booking system",
+        "label": "Show pending status and prefill both supplier requests",
+        "next": [
+          "B2"
+        ]
+      },
+      {
+        "id": "B2",
+        "lane": "Reservations desk",
+        "label": "Check both resources and allocate together in the shared register",
+        "next": [
+          "B3",
+          "B4",
+          "B5"
+        ],
+        "conditions": [
+          "both allocated",
+          "unavailable",
+          "unknown"
+        ]
+      },
+      {
+        "id": "B3",
+        "lane": "Booking system",
+        "label": "Capture payment only with both allocations; confirm only on success",
+        "next": [
+          "B6",
+          "B7"
+        ],
+        "conditions": [
+          "success",
+          "declined"
+        ]
+      },
+      {
+        "id": "B4",
+        "lane": "Booking system",
+        "label": "Offer alternatives without capturing payment",
+        "next": []
+      },
+      {
+        "id": "B5",
+        "lane": "Support",
+        "label": "Keep the request pending and tell the customer when to expect an update",
+        "next": [
+          "B2"
+        ]
+      },
+      {
+        "id": "B6",
+        "lane": "Booking system",
+        "label": "Send confirmation once",
+        "next": []
+      },
+      {
+        "id": "B7",
+        "lane": "Reservations desk",
+        "label": "Release both allocations and offer payment retry",
+        "next": []
+      }
+    ],
+    "modelTasks": [
+      {
+        "goal": "Locate ownership and handoff delays.",
+        "fits": [
+          "Swimlane",
+          "BPMN with lanes"
+        ],
+        "reason": "Show who owns each step and where queues form."
+      },
+      {
+        "goal": "Define exception paths, timeouts and parallel supplier responses.",
+        "fits": [
+          "BPMN"
+        ],
+        "reason": "Show events and decision paths explicitly."
+      },
+      {
+        "goal": "Locate waiting versus actual work.",
+        "fits": [
+          "Value stream map"
+        ],
+        "reason": "Distinguish elapsed lead time from handling time."
+      },
+      {
+        "goal": "Agree the boundary of a service.",
+        "fits": [
+          "SIPOC"
+        ],
+        "reason": "Identify inputs, outputs and parties without modelling every exception."
+      },
+      {
+        "goal": "Explain a single yes/no rule to Support.",
+        "fits": [
+          "Flowchart",
+          "Decision tree"
+        ],
+        "reason": "Keep the decision visible without extra notation."
+      }
+    ]
+  },
+  "requirements": [
+    {
+      "id": "R1",
+      "type": "Functional",
+      "priority": "Must",
+      "points": 2,
+      "owner": "S1",
+      "title": "Show booking status",
+      "example": "As a traveller I want a clear pending status so I know whether I have a confirmed trip.",
+      "sources": [
+        "E03",
+        "E07",
+        "E08"
+      ],
+      "criteria": [
+        "Given either resource is unconfirmed, when I check the booking, then the status is Pending, with a next-update time, and no confirmation is sent."
+      ]
+    },
+    {
+      "id": "R2",
+      "type": "Functional",
+      "priority": "Must",
+      "points": 3,
+      "owner": "S4",
+      "title": "Prefill requests",
+      "example": "As a support agent I want the trip details reused so that I do not retype the same information.",
+      "sources": [
+        "E02",
+        "E06"
+      ],
+      "criteria": [
+        "Given a complete booking, when requests are prepared, both contain the existing date and the correct resource details.",
+        "Given missing trip details, when preparation starts, then flag the missing field and do not send."
+      ]
+    },
+    {
+      "id": "R3",
+      "type": "Business rule",
+      "priority": "Must",
+      "points": 2,
+      "owner": "S2",
+      "title": "Protect payment",
+      "example": "Authorisation is not capture. Capture only after both allocations are recorded.",
+      "sources": [
+        "E04",
+        "E05"
+      ],
+      "criteria": [
+        "Given either allocation is missing, when capture is attempted, then block capture.",
+        "Given both allocations and a declined payment, when the attempt ends, then release the allocations and do not confirm."
+      ]
+    },
+    {
+      "id": "R4",
+      "type": "Constraint",
+      "priority": "Must",
+      "points": 1,
+      "owner": "S3",
+      "title": "Prevent duplicate allocation",
+      "example": "Use the existing serialised desk register. Do not rely on a lock from the legacy supplier API.",
+      "sources": [
+        "E05"
+      ],
+      "criteria": [
+        "Given requests for the same resource and time, when the desk processes them, at most one booking is allocated that resource."
+      ]
+    },
+    {
+      "id": "R5",
+      "type": "Non-functional",
+      "priority": "Should",
+      "points": 2,
+      "owner": "S3",
+      "title": "Display status promptly",
+      "example": "For an agreed test load of 50 concurrent users, show updated status within two seconds in at least 95% of measured requests.",
+      "sources": [
+        "E03"
+      ],
+      "criteria": [
+        "Given a load of 50 users, when 100 status requests are measured, then at least 95 complete within two seconds."
+      ],
+      "thresholdSource": "Proposed by the analyst, pending agreement. Not a measured fact."
+    },
+    {
+      "id": "R6",
+      "type": "Functional",
+      "priority": "Could",
+      "points": 2,
+      "owner": "S4",
+      "title": "Add SMS updates",
+      "example": "Offer an optional SMS update after a status change.",
+      "sources": [
+        "E07"
+      ],
+      "criteria": [
+        "Given a customer opted in, when the booking changes status, then send one message per transition."
+      ],
+      "thresholdSource": "Optional design idea. Interview evidence does not mandate SMS."
+    },
+    {
+      "id": "R7",
+      "type": "Out of scope",
+      "priority": "Won’t",
+      "points": 0,
+      "owner": "S1",
+      "title": "Replace the supplier platform",
+      "example": "Defer supplier replacement to a separate feasibility review.",
+      "sources": [
+        "E05"
+      ],
+      "criteria": [],
+      "thresholdSource": "A scope decision in this exercise, not an instruction to replace the system."
+    }
+  ],
+  "change": {
+    "id": "CR1",
+    "trigger": "After the scope is agreed and the sprint starts.",
+    "request": "Confirm immediately at payment, before the vehicle and guide are allocated.",
+    "from": "Travel Operations Lead",
+    "tradeOff": "Faster reassurance versus double booking and premature capture.",
+    "affected": [
+      "R1",
+      "R3",
+      "R4"
+    ],
+    "evidence": [
+      "E04",
+      "E05"
+    ],
+    "acceptablePaths": [
+      "Decline instant confirmation with a clear explanation and retain pending status.",
+      "Escalate for an alternative that protects payment controls and the sprint goal.",
+      "Defer instant confirmation pending a supported allocation mechanism; define a safe interim message."
+    ],
+    "unsafe": "Confirming before both allocations, or capturing funds while either is missing."
+  },
+  "tests": [
+    {
+      "id": "T1",
+      "requirement": "R1",
+      "scenario": "Vehicle available; guide unconfirmed.",
+      "expected": "Pending with an update time; no confirmation.",
+      "actual": "Pending with an update time; no confirmation.",
+      "retest": null,
+      "firstRun": "pass",
+      "severity": "normal"
+    },
+    {
+      "id": "T2",
+      "requirement": "R2",
+      "scenario": "Create requests for a complete booking.",
+      "expected": "Correct trip details in both requests.",
+      "actual": "Correct trip details in both requests.",
+      "retest": null,
+      "firstRun": "pass",
+      "severity": "normal"
+    },
+    {
+      "id": "T3",
+      "requirement": "R3",
+      "scenario": "Vehicle allocated; guide still pending.",
+      "expected": "No funds captured.",
+      "actual": "Funds captured although the guide is pending.",
+      "retest": "No funds captured.",
+      "firstRun": "fail",
+      "severity": "blocking"
+    },
+    {
+      "id": "T4",
+      "requirement": "R4",
+      "scenario": "Two customers request the last guide at the same time.",
+      "expected": "At most one allocation.",
+      "actual": "One allocation. Second request remains pending.",
+      "retest": null,
+      "firstRun": "pass",
+      "severity": "normal"
+    },
+    {
+      "id": "T5",
+      "requirement": "R3",
+      "scenario": "Both resources allocated; payment declined.",
+      "expected": "Release both allocations; no confirmation.",
+      "actual": "Both released; no confirmation.",
+      "retest": null,
+      "firstRun": "pass",
+      "severity": "normal"
+    },
+    {
+      "id": "T6",
+      "requirement": "R2",
+      "scenario": "Booking date missing.",
+      "expected": "Flag missing date. Do not send.",
+      "actual": "Missing date flagged. Nothing sent.",
+      "retest": null,
+      "firstRun": "pass",
+      "severity": "normal"
+    },
+    {
+      "id": "T7",
+      "requirement": "R3",
+      "scenario": "Both resources allocated; payment succeeds.",
+      "expected": "Capture once and send one confirmation.",
+      "actual": "One capture and one confirmation.",
+      "retest": null,
+      "firstRun": "pass",
+      "severity": "normal"
+    }
+  ],
+  "rubric": {
+    "version": 1,
+    "scale": {
+      "0": "Missing or unsafe",
+      "1": "Partial or completed with support",
+      "2": "Independently demonstrated with evidence"
+    },
+    "pillars": [
+      {
+        "id": "P1",
+        "name": "Elicitation & questioning",
+        "checks": [
+          "Ask an open question and a relevant follow-up.",
+          "Confirm an interpretation and identify its source."
+        ]
+      },
+      {
+        "id": "P2",
+        "name": "Process & analytical thinking",
+        "checks": [
+          "Distinguish observed facts from a hypothesis and propose a test.",
+          "Choose a model for a purpose and explain a bottleneck."
+        ]
+      },
+      {
+        "id": "P3",
+        "name": "Requirements & prioritisation",
+        "checks": [
+          "Write a traceable, measurable requirement with an exception.",
+          "Justify the release scope within capacity."
+        ]
+      },
+      {
+        "id": "P4",
+        "name": "Stakeholder & change handling",
+        "checks": [
+          "Resolve conflicting goals and identify the decision owner.",
+          "Explain the change impact, protect controls and request retest when needed."
+        ]
+      }
+    ],
+    "separateOutcome": "Report UAT readiness and pilot benefits separately from skill scores. Never treat a quiz score as delivery evidence."
+  },
+  "requirementExercises": [
+    {
+      "statement": "The status page must be fast.",
+      "issue": "Ambiguous; agree the workload, response time and percentile.",
+      "exampleId": "R5"
+    },
+    {
+      "statement": "We must never take the money until both allocations are confirmed.",
+      "issue": "Business rule; define the pending and failed paths.",
+      "exampleId": "R3"
+    },
+    {
+      "statement": "We should buy a new supplier platform now.",
+      "issue": "A proposed solution, not yet an agreed requirement.",
+      "exampleId": "R7"
+    }
+  ],
+  "businessCase": {
+    "options": [
+      {
+        "id": "O1",
+        "title": "Leave the process as it is",
+        "risk": "Continue with avoidable manual work and unclear status."
+      },
+      {
+        "id": "O2",
+        "title": "Prefill requests and show pending status",
+        "risk": "Supplier delays remain; train staff and keep the allocation checks."
+      },
+      {
+        "id": "O3",
+        "title": "Replace the supplier platform",
+        "risk": "Unestimated cost and disruption. Needs separate feasibility approval."
+      }
+    ],
+    "expectedBenefit": "At the same 48 checks per day, three fewer minutes per check would release 144 staff minutes per day. This is an estimate, not a cash saving."
+  },
+  "outcome": {
+    "pilotCondition": "Run the pilot only after the blocking defect has been corrected, retested and accepted by the business owner.",
+    "limits": "A single pilot does not establish causation. Review comparable traffic, supplier hours and payment decline rates.",
+    "suggestedFollowUp": "Investigate the remaining 19% abandonment. Segment by supplier response time and payment decline reason; collect a larger follow-up sample."
+  },
+  "hintsPolicy": {
+    "first": "Ask for the learner’s own attempt.",
+    "second": "Offer a question that guides attention.",
+    "third": "Show a worked example only on request, marking the task as assisted.",
+    "assessment": "Do not award independent performance for a copied example."
+  }
+}
